@@ -1,7 +1,7 @@
 # Development Roadmap
 
-- [ ] AGRI-01 Project foundation
-- [ ] AGRI-02 Livestock registry
+- [x] AGRI-01 Project foundation
+- [x] AGRI-02 Livestock registry
 - [ ] AGRI-03 Breeding management
 - [ ] AGRI-04 Feed and inventory
 - [ ] AGRI-05 Veterinary management

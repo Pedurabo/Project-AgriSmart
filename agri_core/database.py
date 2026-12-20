@@ -1,0 +1,113 @@
+import sqlite3
+
+
+SCHEMA_VERSION = 1
+
+STATEMENTS = [
+
+    """
+    CREATE TABLE farms (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL
+            CHECK(length(trim(name)) > 0),
+        created_at TEXT NOT NULL
+            DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+
+    """
+    CREATE TABLE housing (
+        id TEXT PRIMARY KEY NOT NULL,
+        farm_id TEXT NOT NULL REFERENCES farms(id),
+        name TEXT NOT NULL
+            CHECK(length(trim(name)) > 0),
+        UNIQUE(farm_id, name),
+        UNIQUE(farm_id, id)
+    )
+    """,
+
+    """
+    CREATE TABLE livestock (
+        id TEXT PRIMARY KEY NOT NULL,
+        farm_id TEXT NOT NULL REFERENCES farms(id),
+        housing_id TEXT,
+        code TEXT NOT NULL
+            CHECK(length(trim(code)) > 0),
+        species TEXT NOT NULL
+            CHECK(species IN ('pig', 'cattle', 'goat')),
+        registration_type TEXT NOT NULL
+            CHECK(registration_type IN ('individual', 'batch')),
+        sex TEXT NOT NULL
+            CHECK(sex IN ('male', 'female', 'mixed', 'unknown')),
+        initial_quantity INTEGER NOT NULL
+            CHECK(typeof(initial_quantity) = 'integer'
+                AND initial_quantity > 0),
+        remaining_quantity INTEGER NOT NULL
+            CHECK(typeof(remaining_quantity) = 'integer'
+                AND remaining_quantity >= 0
+                AND remaining_quantity <= initial_quantity),
+        created_at TEXT NOT NULL
+            DEFAULT CURRENT_TIMESTAMP,
+        CHECK(registration_type != 'individual'
+            OR (initial_quantity = 1 AND sex != 'mixed')),
+        UNIQUE(farm_id, code),
+        FOREIGN KEY(farm_id, housing_id)
+            REFERENCES housing(farm_id, id)
+    )
+    """,
+
+    """
+    CREATE TABLE livestock_events (
+        id TEXT PRIMARY KEY NOT NULL,
+        livestock_id TEXT NOT NULL REFERENCES livestock(id),
+        event_type TEXT NOT NULL
+            CHECK(event_type IN ('registration', 'sale', 'death')),
+        quantity INTEGER NOT NULL
+            CHECK(typeof(quantity) = 'integer' AND quantity > 0),
+        created_at TEXT NOT NULL
+            DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+
+    """
+    CREATE INDEX livestock_farm_species_idx
+    ON livestock(farm_id, species)
+    """,
+
+    """
+    CREATE INDEX livestock_events_idx
+    ON livestock_events(livestock_id)
+    """,
+]
+
+
+def open_database(path=":memory:"):
+
+    db = sqlite3.connect(path, timeout=5)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys = ON")
+
+    try:
+        db.execute("BEGIN IMMEDIATE")
+
+        version = db.execute(
+            "PRAGMA user_version"
+        ).fetchone()[0]
+
+        if version == 0:
+            for statement in STATEMENTS:
+                db.execute(statement)
+
+            db.execute("PRAGMA user_version = 1")
+
+        elif version != SCHEMA_VERSION:
+            raise RuntimeError("Unsupported schema version")
+
+        db.commit()
+
+        return db
+
+    except Exception:
+        db.rollback()
+        db.close()
+        raise
