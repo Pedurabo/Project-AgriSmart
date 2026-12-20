@@ -14,3 +14,11 @@ smallholder farmers.
 
 Technology must be validated through real farm use.
 Animal welfare and affordability are priorities.
+
+## Expanded product vision
+
+AgriSmart combines independent farm management,
+business operations and agricultural decision support.
+
+See [Business Platform](BUSINESS-PLATFORM.md)
+and [NEXUS Integration](NEXUS-INTEGRATION.md).

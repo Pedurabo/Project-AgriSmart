@@ -16,3 +16,10 @@
 - [ ] AGRI-14 Production deployment
 
 Milestones require documented acceptance evidence.
+
+## AGRI-01E roadmap extension
+
+The existing milestone identifiers are preserved.
+
+See the [Revised Roadmap](REVISED-ROADMAP.md)
+for the expanded development sequence.

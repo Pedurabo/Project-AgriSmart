@@ -28,3 +28,14 @@
 
 AI must not independently diagnose animal diseases
 or prescribe veterinary treatment.
+
+## AGRI-01E architecture extension
+
+See:
+
+- [NEXUS Integration](NEXUS-INTEGRATION.md)
+- [Self-hosted Deployment](SELF-HOSTED-DEPLOYMENT.md)
+- [Intelligence and Surveillance](INTELLIGENCE-AND-SURVEILLANCE.md)
+
+The agreed deployment is offline-first, independently
+usable and incrementally scalable.
