@@ -19,12 +19,27 @@ ROLES = ("owner", "worker", "viewer", "maintainer")
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 
 READ_ROUTES = {
+    "/api/v1/farms/{farm_id}/livestock/{livestock_id}/weaning",
+    "/api/v1/farms/{farm_id}/livestock/{livestock_id}/weights",
+    "/api/v1/farms/{farm_id}/livestock/{livestock_id}/transfers",
+    "/api/v1/farms/{farm_id}/livestock/{livestock_id}/age",
+    "/api/v1/farms/{farm_id}/livestock/{livestock_id}/market-readiness",
+    "/api/v1/farms/{farm_id}/analytics/reproduction",
+    "/api/v1/farms/{farm_id}/pregnancies",
+    "/api/v1/farms/{farm_id}/births",
     "/api/v1/farms/{farm_id}/livestock",
     "/api/v1/farms/{farm_id}/population",
     "/api/v1/farms/{farm_id}/livestock/{livestock_id}/history",
 }
 
 WRITE_ROUTES = {
+    "/api/v1/farms/{farm_id}/livestock/{livestock_id}/weaning",
+    "/api/v1/farms/{farm_id}/livestock/{livestock_id}/weights",
+    "/api/v1/farms/{farm_id}/livestock/{livestock_id}/transfers",
+    "/api/v1/farms/{farm_id}/livestock/{livestock_id}/market-readiness",
+    "/api/v1/farms/{farm_id}/pregnancies",
+    "/api/v1/farms/{farm_id}/pregnancies/{pregnancy_id}/birth",
+    "/api/v1/farms/{farm_id}/pregnancies/{pregnancy_id}/end",
     "/api/v1/farms/{farm_id}/housing",
     "/api/v1/farms/{farm_id}/livestock",
     "/api/v1/farms/{farm_id}/livestock/{livestock_id}/exit",

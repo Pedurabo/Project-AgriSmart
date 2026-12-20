@@ -8,6 +8,8 @@ from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel, constr, conint
 
 from agri_core.database import open_database
+from agri_api.breeding_routes import create_breeding_router
+from agri_api.growth_routes import create_growth_router
 from agri_core.registry import LivestockRegistry
 
 
@@ -262,5 +264,8 @@ def create_app(
                     str(livestock_id),
                 )
             }
+
+    app.include_router(create_breeding_router(database_path))
+    app.include_router(create_growth_router(database_path))
 
     return app

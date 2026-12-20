@@ -2,7 +2,7 @@
 
 - [x] AGRI-01 Project foundation
 - [x] AGRI-02 Livestock registry
-- [ ] AGRI-03 Breeding management
+- [x] AGRI-03 Breeding management (local backend accepted)
 - [ ] AGRI-04 Feed and inventory
 - [ ] AGRI-05 Veterinary management
 - [ ] AGRI-06 Farm accounting

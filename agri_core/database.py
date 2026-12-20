@@ -1,7 +1,10 @@
 import sqlite3
 
+from agri_core.breeding_schema import MIGRATION_V002
+from agri_core.growth_schema import MIGRATION_V003
 
-SCHEMA_VERSION = 1
+
+SCHEMA_VERSION = 3
 
 STATEMENTS = [
 
@@ -99,8 +102,25 @@ def open_database(path=":memory:"):
                 db.execute(statement)
 
             db.execute("PRAGMA user_version = 1")
+            version = 1
 
-        elif version != SCHEMA_VERSION:
+        if version == 1:
+
+            for statement in MIGRATION_V002:
+                db.execute(statement)
+
+            db.execute("PRAGMA user_version = 2")
+            version = 2
+
+        if version == 2:
+
+            for statement in MIGRATION_V003:
+                db.execute(statement)
+
+            db.execute("PRAGMA user_version = 3")
+            version = 3
+
+        if version != SCHEMA_VERSION:
             raise RuntimeError("Unsupported schema version")
 
         db.commit()
