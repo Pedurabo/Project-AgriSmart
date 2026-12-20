@@ -1,8 +1,8 @@
 # AgriSmart — Master Development Roadmap
 
-**Project:** AgriSmart, for smallholder farming in Uganda  
-**Last verified checkpoint:** 21 December 2026, Africa/Kampala  
-**Document status:** Living public engineering plan, revision 1.0  
+**Project:** AgriSmart, for smallholder farming in Uganda
+**Last verified checkpoint:** 21 December 2026, Africa/Kampala
+**Document status:** Living public engineering plan, revision 1.1
 **Repository:** https://github.com/Pedurabo/Project-AgriSmart
 
 > Mission: Build a reliable, accessible, progressively self-sustaining farm enterprise platform that helps the family protect assets, improve productivity, understand profitability and pursue lasting prosperity. Technology supports decisions; it cannot guarantee wealth.
@@ -19,7 +19,7 @@
 | Tests | 106/106 passed |
 | Publication | 22 files; working tree clean at checkpoint |
 | Production | Not activated |
-| Next action | Run the supplied AGRI-04A feed inventory implementation; V004 and 122 tests are targets, not verified |
+| Next action | Run the supplied AGRI-04A feed inventory implementation; V004 and 122 passing tests were observed in an isolated development review; local Windows acceptance remains pending |
 | Server host | Existing self-hosted Windows computer; initial small pilot |
 | NEXUS and Jarvis | Planned integration; NEXUS integration document publication previously blocked by divergent repository history; no live integration proven |
 | Budget | Target UGX 0 incremental software expenditure; hardware and paid services deferred until affordable and explicitly approved |
@@ -60,12 +60,12 @@ Support mixed livestock farms, zero grazing, feed management, fodder cultivation
 
 | Layer | Plan |
 |---|---|
-| Farm mobile | Standalone Kotlin + Jetpack Compose Android application, direct signed APK, Room/SQLite offline store; APK updates and data migration tested |
-| Core | Python/FastAPI, existing local SQLite V003 progressing via versioned migrations; PostgreSQL only when warranted |
+| Farm mobile | Standalone Kotlin + Jetpack Compose Android application, direct signed APK, Room/SQLite primary operational store, local domain rules and durable event outbox; APK updates and data migration tested |
+| Core | Python/FastAPI, existing local SQLite V003 progressing via versioned migrations; planned PostgreSQL server store for synchronized records and business services; transition only after migration acceptance |
 | Synchronization | Durable outbox, stable record IDs, idempotent operations, conflict handling, audit, recovery and offline testing; no data loss on reconnect |
 | Web / business | React + TypeScript responsive farm management, private account dashboard and separate public storefront |
-| Access | Farm-scoped roles; explicit enrollment, revocation, encrypted transport, secure local credential storage, audit and least privilege |
-| Intelligence | Reuse existing Jarvis, scoped read-only data tools by default, separate optional local or approved model adapters, offline fallback to deterministic rules |
+| Access | Farm-scoped roles; explicit enrollment, bounded offline unlock, encrypted transport, Android Keystore-backed key protection, audit and least privilege; NEXUS Identity planned separately |
+| Intelligence | Offline knowledge retrieval and deterministic reasoning, lightweight evaluated models where feasible, optional Jarvis extension via scoped read-only data tools |
 | Control plane | NEXUS admin, health, version visibility, deployment and monitoring with farm-data access explicitly restricted |
 | Deployment | Existing Windows server first; loopback development, intentionally approved remote connectivity, no new cloud cost without approval |
 | Hardware | Optional ESP32/MQTT, local sensors, cameras and irrigation; mock or simulated devices first; manual override and failsafe design |
@@ -76,6 +76,10 @@ Existing local NEXUS/Jarvis endpoint discovery is not evidence of a production i
 ## 5. Implementation roadmap
 
 Status key: [x] verified backend milestone / [ ] pending. Submilestones are planning identifiers. Published top-level milestone identifiers follow docs/REVISED-ROADMAP.md. Any additional scope below is an extension, not a renumbering.
+
+### Architecture decision
+
+- [ ] AGRI-ARCH-02: adopt [ADR-002](ADR-002-LOCAL-FIRST-INTELLIGENCE.md); verify documentation and publish after approval. No implementation milestone is advanced by this decision.
 
 ### Phase A — Farm operational core
 
@@ -95,7 +99,8 @@ Status key: [x] verified backend milestone / [ ] pending. Submilestones are plan
 ### Phase B — Usable application and early pilot
 
 - [ ] AGRI-07: Android owner/worker interfaces, accessible navigation, photos and individual QR IDs, livestock, feeding, health, financial dashboards, notifications.
-- [ ] AGRI-07A: offline synchronization, durable outbox, retries, idempotency, conflict resolution, local encryption where appropriate and secure direct APK install/update.
+- [ ] AGRI-07A: offline-first write and durable outbox, stable IDs, retries, idempotency, explicit conflict resolution, protected local storage, snapshots/export/restore and secure direct APK install/update.
+- [ ] AGRI-07C (extension): local domain parity and database migrations; acceptance with network and server unavailable, process death, reboot and full reconciliation.
 - [ ] AGRI-07B (extension): guided private farm onboarding and a limited supervised early pilot; use a physical Android device for engineering acceptance and test the farmer's actual phone before handing over. Confirm device and language requirements, avoid real data until access/backup controls meet the pilot gate.
 - [ ] AGRI-08: responsive management web dashboard.
 - [ ] AGRI-08A: public storefront with approved photos/prices and stock availability; do not expose private farm records.
@@ -116,6 +121,17 @@ Status key: [x] verified backend milestone / [ ] pending. Submilestones are plan
 - [ ] AGRI-12C: NEXUS operational integration with scoped permissions, read-only health by default; reconcile NEXUS repository divergence separately before publishing.
 - [ ] AGRI-12D: automatic service health, maintenance, startup recovery and alerts; do not disrupt other services.
 - [ ] AGRI-12E: encrypted backups, tested restores, credential/key lifecycle, threat model and isolation assurance.
+
+- [ ] AGRI-12F: Versioned offline agricultural knowledge library; provenance, licensing, scope and expiry metadata.
+- [ ] AGRI-12G: Local rule and statistical engine; record-grounded answers and deterministic reminders.
+- [ ] AGRI-12H: Local farm query interpreter, structured intents and safe read-only queries; no unrestricted generated SQL.
+- [ ] AGRI-12I: Lightweight forecasting/classification with evaluated accuracy and uncertainty.
+- [ ] AGRI-12J: Optional on-device image assistance; validate on representative inputs; no autonomous diagnosis.
+- [ ] AGRI-12K: Optional quantized model inference, bounded RAM and storage, load on demand; deterministic fallback.
+- [ ] AGRI-12L: Offline voice feasibility and language/accessibility evaluation; manual text fallback.
+- [ ] AGRI-12M: Physical low-memory handset performance, battery, storage, crash recovery and airplane-mode acceptance.
+- [ ] AGRI-12N: Unified offline intelligence/Jarvis routing; explicit consent for remote data, no core dependency.
+- [ ] AGRI-12O (extension): separate NEXUS Identity and Data Centre integration contracts, farm isolation, standard authentication and scoped administration; no NEXUS repository/runtime changes in AGRI-ARCH-02.
 
 **Phase C exit:** integration contract tests, device and network safety, consent, reproducible model evidence, backup restore and operational monitoring. Hardware stages may remain deferred while software stages proceed.
 
@@ -150,3 +166,5 @@ For each milestone record:
 - Next milestone and rollback/recovery reference.
 
 Mark a milestone complete only when all applicable conditions pass. A completed backend is not a completed mobile application or deployed production service. Update this public roadmap and the vision board after each accepted checkpoint; keep technical public documentation synchronized through the normal approved Git process.
+
+Commercial planning reference: [Concept prospectus](PROSPECTUS.md). Replacement cost and commercial scenarios are illustrative, not verified enterprise value or achieved revenue.

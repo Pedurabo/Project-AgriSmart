@@ -1,6 +1,6 @@
 # AgriSmart — Long-Term Vision Board
 
-**Revision 1.0 · 21 December 2026 · Public living milestone board**
+**Revision 1.1 · 21 December 2026 · Public living milestone board**
 
 > Build the digital foundation of a family agricultural enterprise: protect the farm, improve animal welfare and operational decisions, understand real profitability, expand responsibly, and build a lasting business that can support future generations.
 
@@ -18,7 +18,7 @@ A reliable, affordable, easy-to-use farm platform providing useful information t
 | Automated tests | 106/106 |
 | Published commit | a513a04c52b1eae77ca9eadd5b23e70df1f6b57f |
 | Database schema | V003 |
-| Next milestone | AGRI-04A, proposed V004 and 122 cumulative tests |
+| Next milestone | AGRI-ARCH-02 documentation acceptance; then AGRI-04A local V004 acceptance (122-test target) |
 | Android app, marketplace, Jarvis integration and production | Not yet complete |
 | Funding principle | Minimum cost; defer paid development until affordable and approved |
 
@@ -84,9 +84,11 @@ Measure: verified completed sales, fulfilled orders, repeat customers, cancellat
 
 **Outcome:** The farmer can use AgriSmart without needing a computer scientist beside her.
 
-- [ ] Standalone signed native Android APK with offline database (AGRI-07)
+- [ ] Standalone signed native Android APK with primary Room/SQLite operational database (AGRI-07)
 - [ ] Large controls, clear navigation, accessible labels; validate language and voice needs (AGRI-07)
-- [ ] Offline record entry, local reminders, sync/retry and conflict resolution (AGRI-07A)
+- [ ] Offline record entry, local reminders, durable outbox, sync/retry and explicit conflict resolution (AGRI-07A/07C)
+- [ ] Independent core workflows with server and network unavailable (AGRI-07C)
+- [ ] Encrypted export, backup and verified restore to a replacement device (AGRI-12E)
 - [ ] Physical Android device and farmer's actual handset acceptance (AGRI-07B/13)
 - [ ] Secure updates, device enrollment/revocation and protected credentials (AGRI-07/14)
 - [ ] Responsive farm management web dashboard (AGRI-08)
@@ -94,7 +96,7 @@ Measure: verified completed sales, fulfilled orders, repeat customers, cancellat
 
 Measure: task completion, offline reliability, data sync accuracy, usability feedback, installation/update success and weekly use as appropriate.
 
-## Vision 6 — Make Jarvis the trusted intelligence layer
+## Vision 6 — Local AgriSmart Intelligence, extended by Jarvis
 
 **Outcome:** Answers based on real, authorized farm records, with uncertainty explained.
 
@@ -105,6 +107,17 @@ Measure: task completion, offline reliability, data sync accuracy, usability fee
 - [ ] Data-driven forecasts, validation and uncertainty (AGRI-12B)
 - [ ] Model performance and data-quality monitoring; no autonomous treatment decisions (AGRI-12B)
 - [ ] NEXUS oversight, maintenance, version visibility and service monitoring (AGRI-12C/D)
+
+- [ ] AGRI-12F: Versioned offline agricultural knowledge library; provenance, licensing, scope and expiry metadata.
+- [ ] AGRI-12G: Local rule and statistical engine; record-grounded answers and deterministic reminders.
+- [ ] AGRI-12H: Local farm query interpreter, structured intents and safe read-only queries; no unrestricted generated SQL.
+- [ ] AGRI-12I: Lightweight forecasting/classification with evaluated accuracy and uncertainty.
+- [ ] AGRI-12J: Optional on-device image assistance; validate on representative inputs; no autonomous diagnosis.
+- [ ] AGRI-12K: Optional quantized model inference, bounded RAM and storage, load on demand; deterministic fallback.
+- [ ] AGRI-12L: Offline voice feasibility and language/accessibility evaluation; manual text fallback.
+- [ ] AGRI-12M: Physical low-memory handset performance, battery, storage, crash recovery and airplane-mode acceptance.
+- [ ] AGRI-12N: Unified offline intelligence/Jarvis routing; explicit consent for remote data, no core dependency.
+- [ ] Shared NEXUS Identity and Data Centre contracts and access boundaries (AGRI-12O)
 
 Example questions: What have I spent on feed? Which livestock groups cost the most? What health reminders are due? What stock is available? What does the recorded growth history show? What costs and risks should be considered in an expansion scenario?
 
@@ -144,10 +157,13 @@ Electricity, data, maintenance and hardware replacement are real costs. Reassess
 | AGRI-03C | 21 Dec 2026 | 86/86, AGRI-03C-20261221-004849 | Verified |
 | AGRI-03D | 21 Dec 2026 | 106/106, AGRI-03D-20261221-005148 | Verified |
 | AGRI-03E | 21 Dec 2026 | Commit a513a04c52b1eae77ca9eadd5b23e70df1f6b57f, matched local/remote, clean tree | Published |
-| AGRI-04A | Pending | Script supplied; 122-test target and V004 not yet proven | Next |
+| AGRI-ARCH-02 | Pending local review | ADR-002 and documentation changes; no runtime implementation | Next |
+| AGRI-04A | Pending local acceptance | Isolated development 122-test result; local V004 not yet verified | After architecture review |
 
 ### Update procedure
 
 At each accepted milestone, replace the relevant [ ] checkbox with [x] **only after** its applicable acceptance evidence is confirmed, append the date, test count and commit/evidence path to the ledger, and update the current verified position. For partial backend completion, keep separate mobile/pilot/production tasks unchecked. Review deferred funding items periodically with the owner.
 
 **Guiding principle:** Build first with what we have. Demonstrate value. Expand when resources and evidence justify it. Keep the farmer's welfare, dignity, privacy and ease of use at the centre of every engineering decision.
+
+Commercial planning reference: [Concept prospectus](PROSPECTUS.md). Replacement cost and commercial scenarios are illustrative, not verified enterprise value or achieved revenue.
