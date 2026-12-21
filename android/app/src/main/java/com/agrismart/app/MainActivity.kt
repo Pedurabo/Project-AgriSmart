@@ -1,6 +1,10 @@
 package com.agrismart.app
 
 import android.os.Bundle
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -353,6 +357,23 @@ private fun Dashboard(
     navigate: (Destination) -> Unit,
     openModule: (String) -> Unit
 ) {
+    val context = LocalContext.current.applicationContext
+
+    var summary by remember {
+        mutableStateOf<FarmSummary?>(null)
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            summary = withContext(Dispatchers.IO) {
+                LivestockDatabase(context).use { it.summary() }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            summary = null
+        }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(20.dp),
@@ -399,14 +420,14 @@ private fun Dashboard(
                     )
 
                     Text(
-                        "Your farm workspace",
+                        summary?.name ?: "Your farm workspace",
                         color = Color.White,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
 
                     Text(
-                        "Connect a farm to view live records.",
+                        if (summary?.name != null) "Manage your local farm records." else "Create a farm through Animal registry.",
                         color = PaleGreen
                     )
 
@@ -415,7 +436,7 @@ private fun Dashboard(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            "Not connected",
+                            if (summary?.name != null) "Local workspace" else "Not connected",
                             modifier = Modifier.padding(
                                 horizontal = 12.dp,
                                 vertical = 8.dp
@@ -434,6 +455,11 @@ private fun Dashboard(
                 MetricCard(
                     label = "Livestock",
                     icon = Icons.Default.Pets,
+                    value = summary?.takeIf {
+                        it.name != null
+                    }?.total?.toString() ?: "\u2014",
+                    status = if (summary?.name != null)
+                        "Local records" else "Unavailable",
                     modifier = Modifier.weight(1f),
                     onClick = {
                         navigate(Destination.LIVESTOCK)
@@ -502,6 +528,8 @@ private fun MetricCard(
     label: String,
     icon: ImageVector,
     modifier: Modifier,
+    value: String = "\u2014",
+    status: String = "Unavailable",
     onClick: () -> Unit
 ) {
 
@@ -530,7 +558,7 @@ private fun MetricCard(
             )
 
             Text(
-                "\u2014",
+                value,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -541,7 +569,7 @@ private fun MetricCard(
             )
 
             Text(
-                "Unavailable",
+                status,
                 color = Muted,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -656,10 +684,14 @@ private fun ModuleScreen(
     name: String,
     goBack: () -> Unit
 ) {
+    if (name == "Animal registry") {
+        LivestockRegistryScreen()
+        return
+    }
 
     val description = when (name) {
         "About AgriSmart" ->
-            "AgriSmart 0.1.0 - Native Android development build."
+            "AgriSmart 0.2.1 - Local livestock development build."
 
         "Farm settings" ->
             "Farm connection and authentication are not configured yet."
