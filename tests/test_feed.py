@@ -107,7 +107,7 @@ class FeedTests(unittest.TestCase):
                 f=LivestockRegistry(old).register_farm("Legacy")
                 LivestockRegistry(old).register(f,"P1","pig")
             with closing(open_database(path)) as db:
-                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],13)
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],14)
                 self.assertEqual(LivestockRegistry(db).population(f)["pig"],1)
                 feed=FeedRegistry(db)
                 item=feed.register_item(f,"F","Grass")

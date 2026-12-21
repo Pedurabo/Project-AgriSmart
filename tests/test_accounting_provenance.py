@@ -77,7 +77,7 @@ class ProvenanceTests(unittest.TestCase):
         self.assertEqual(
             self.db.execute(
                 "PRAGMA user_version"
-            ).fetchone()[0], 13
+            ).fetchone()[0], 14
         )
 
     def test_02_valid_source(self):
@@ -244,6 +244,7 @@ class ProvenanceTests(unittest.TestCase):
                         "DROP TRIGGER provenance_validate_journal"
                     )
                     db.execute("DROP TABLE journal_provenance")
+                    db.execute("DROP TABLE IF EXISTS financial_years")
                     db.execute("PRAGMA user_version=12")
             finally:
                 db.close()
@@ -253,7 +254,7 @@ class ProvenanceTests(unittest.TestCase):
                 self.assertEqual(
                     db.execute(
                         "PRAGMA user_version"
-                    ).fetchone()[0],13
+                    ).fetchone()[0],14
                 )
                 self.assertEqual(
                     Ledger(db,farm,"legacy-owner","owner").trial(DAY),

@@ -46,7 +46,7 @@ class PeriodDomain(unittest.TestCase):
         self.assertEqual(
             self.db.execute(
                 "PRAGMA user_version"
-            ).fetchone()[0], 13
+            ).fetchone()[0], 14
         )
 
     def test_02_create(self):
@@ -302,6 +302,7 @@ class PeriodDomain(unittest.TestCase):
                     db.execute(
                         "DROP TABLE accounting_periods"
                     )
+                    db.execute("DROP TABLE IF EXISTS financial_years")
                     db.execute("PRAGMA user_version=11")
             finally:
                 db.close()
@@ -311,7 +312,7 @@ class PeriodDomain(unittest.TestCase):
                 self.assertEqual(
                     db.execute(
                         "PRAGMA user_version"
-                    ).fetchone()[0], 13
+                    ).fetchone()[0], 14
                 )
                 self.assertEqual(original, snapshot(db))
                 self.assertEqual(

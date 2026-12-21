@@ -122,7 +122,7 @@ class PreventiveTests(unittest.TestCase):
         self.assertEqual(
             self.db.execute(
                 "PRAGMA user_version"
-            ).fetchone()[0], 13
+            ).fetchone()[0], 14
         )
 
     def test_02_registration(self):
@@ -494,7 +494,7 @@ class PreventiveTests(unittest.TestCase):
                 self.assertEqual(
                     migrated.execute(
                         "PRAGMA user_version"
-                    ).fetchone()[0], 13
+                    ).fetchone()[0], 14
                 )
 
                 care = PreventiveRegistry(migrated)
