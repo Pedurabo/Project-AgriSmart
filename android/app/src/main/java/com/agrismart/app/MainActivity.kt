@@ -691,7 +691,7 @@ private fun ModuleScreen(
 
     val description = when (name) {
         "About AgriSmart" ->
-            "AgriSmart 0.2.1 - Local livestock development build."
+            "AgriSmart 0.3.0 - Offline livestock management."
 
         "Farm settings" ->
             "Farm connection and authentication are not configured yet."

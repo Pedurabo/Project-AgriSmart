@@ -21,12 +21,24 @@ internal data class LocalLivestock(
     val remaining: Int
 )
 
+internal data class LocalLivestockEvent(
+    val id: String,
+    val livestockId: String,
+    val type: String,
+    val quantity: Int,
+    val delta: Int,
+    val eventAt: Long,
+    val createdAt: Long,
+    val reason: String,
+    val notes: String
+)
+
 internal class LivestockDatabase(context: Context) :
     SQLiteOpenHelper(
         context.applicationContext,
         "agrismart_local.db",
         null,
-        2
+        3
     ) {
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -74,9 +86,11 @@ internal class LivestockDatabase(context: Context) :
                 initial_quantity INTEGER NOT NULL
                     CHECK(initial_quantity BETWEEN 1 AND 1000000),
                 remaining_quantity INTEGER NOT NULL
-                    CHECK(remaining_quantity BETWEEN 0 AND initial_quantity),
+                    CHECK(remaining_quantity BETWEEN 0 AND 1000000),
                 created_at INTEGER NOT NULL,
                 UNIQUE(farm_id,code),
+                CHECK(registration_type = 'batch'
+                    OR remaining_quantity BETWEEN 0 AND 1),
                 CHECK(registration_type = 'batch'
                     OR initial_quantity = 1),
                 CHECK(registration_type = 'batch'
@@ -91,9 +105,36 @@ internal class LivestockDatabase(context: Context) :
                 id TEXT PRIMARY KEY NOT NULL,
                 livestock_id TEXT NOT NULL,
                 event_type TEXT NOT NULL
-                    CHECK(event_type IN ('registration','sale','death')),
+                    CHECK(event_type IN (
+                        'registration','birth','purchase',
+                        'sale','death','slaughter',
+                        'arrival','departure',
+                        'correction_in','correction_out'
+                    )),
                 quantity INTEGER NOT NULL CHECK(quantity > 0),
                 created_at INTEGER NOT NULL,
+                event_at INTEGER NOT NULL,
+                population_delta INTEGER NOT NULL,
+                reason TEXT NOT NULL DEFAULT '',
+                notes TEXT NOT NULL DEFAULT '',
+                CHECK(length(reason) <= 250),
+                CHECK(length(notes) <= 2000),
+                CHECK(
+                    (event_type IN (
+                        'registration','birth','purchase',
+                        'arrival','correction_in'
+                    ) AND population_delta = quantity)
+                    OR
+                    (event_type IN (
+                        'sale','death','slaughter',
+                        'departure','correction_out'
+                    ) AND population_delta = -quantity)
+                ),
+                CHECK(
+                    event_type NOT IN (
+                        'correction_in','correction_out'
+                    ) OR length(trim(reason)) > 0
+                ),
                 FOREIGN KEY(livestock_id) REFERENCES livestock(id)
                     ON DELETE RESTRICT
             )
@@ -110,7 +151,7 @@ internal class LivestockDatabase(context: Context) :
         oldVersion: Int,
         newVersion: Int
     ) {
-        if (oldVersion != 1 || newVersion != 2) {
+        if (oldVersion !in 1..2 || newVersion != 3) {
             error("Unsupported local database migration")
         }
 
@@ -150,10 +191,17 @@ internal class LivestockDatabase(context: Context) :
         db.execSQL("""
             INSERT INTO livestock_events (
                 id, livestock_id, event_type,
-                quantity, created_at
+                quantity, created_at, event_at,
+                population_delta, reason, notes
             )
             SELECT id, livestock_id, event_type,
-                   quantity, created_at
+                   quantity, created_at, created_at,
+                   CASE
+                       WHEN event_type = 'registration'
+                       THEN quantity
+                       ELSE -quantity
+                   END,
+                   '', ''
             FROM migration_events
         """.trimIndent())
 
@@ -176,9 +224,13 @@ internal class LivestockDatabase(context: Context) :
 
         db.rawQuery(
             """
-            SELECT * FROM migration_events
+            SELECT id, livestock_id, event_type,
+                   quantity, created_at
+            FROM migration_events
             EXCEPT
-            SELECT * FROM livestock_events
+            SELECT id, livestock_id, event_type,
+                   quantity, created_at
+            FROM livestock_events
             """.trimIndent(),
             null
         ).use {
@@ -300,12 +352,215 @@ internal class LivestockDatabase(context: Context) :
                     put("event_type", "registration")
                     put("quantity", quantity)
                     put("created_at", timestamp)
+                    put("event_at", timestamp)
+                    put("population_delta", quantity)
+                    put("reason", "")
+                    put("notes", "")
                 }
             )
 
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+        }
+    }
+
+    fun recordPopulationEvent(
+        livestockId: String,
+        eventType: String,
+        quantity: Int,
+        eventAt: Long = System.currentTimeMillis(),
+        reason: String = "",
+        notes: String = ""
+    ): Int {
+        require(quantity in 1..1000000) {
+            "Enter a valid positive quantity."
+        }
+
+        val cleanReason = reason.trim()
+        val cleanNotes = notes.trim()
+        val now = System.currentTimeMillis()
+
+        require(eventAt in 1..now) {
+            "Enter a valid event date."
+        }
+
+        require(cleanReason.length <= 250) {
+            "Reason is too long."
+        }
+
+        require(cleanNotes.length <= 2000) {
+            "Notes are too long."
+        }
+
+        val delta = when (eventType) {
+            "birth", "purchase", "arrival",
+            "correction_in" -> quantity
+
+            "sale", "death", "slaughter",
+            "departure", "correction_out" -> -quantity
+
+            else -> throw IllegalArgumentException(
+                "Unsupported population event."
+            )
+        }
+
+        if (eventType.startsWith("correction_")) {
+            require(cleanReason.isNotBlank()) {
+                "A correction requires a reason."
+            }
+        }
+
+        val db = writableDatabase
+        db.beginTransaction()
+
+        try {
+            val farmId = requireNotNull(farm(db)) {
+                "Create a farm first."
+            }.first
+
+            val current = db.rawQuery(
+                """
+                SELECT registration_type,
+                       remaining_quantity,
+                       created_at
+                FROM livestock
+                WHERE id = ? AND farm_id = ?
+                """.trimIndent(),
+                arrayOf(livestockId, farmId)
+            ).use {
+                require(it.moveToFirst()) {
+                    "Livestock record not found."
+                }
+
+                Triple(
+                    it.getString(0),
+                    it.getInt(1),
+                    it.getLong(2)
+                )
+            }
+
+            require(eventAt >= current.third) {
+                "Event cannot precede registration."
+            }
+
+            val lastEventAt = db.rawQuery(
+                """
+                SELECT MAX(event_at)
+                FROM livestock_events
+                WHERE livestock_id = ?
+                """.trimIndent(),
+                arrayOf(livestockId)
+            ).use {
+                check(it.moveToFirst())
+                it.getLong(0)
+            }
+
+            require(eventAt >= lastEventAt) {
+                "Event date precedes an existing event."
+            }
+
+            if (current.first == "individual") {
+                require(
+                    delta < 0 ||
+                    eventType == "correction_in"
+                ) {
+                    "Register new individual animals separately."
+                }
+            }
+
+            val next = current.second.toLong() +
+                delta.toLong()
+
+            require(next in 0L..1000000L) {
+                "Invalid resulting livestock population."
+            }
+
+            require(
+                current.first == "batch" || next <= 1L
+            ) {
+                "Individual livestock cannot exceed one animal."
+            }
+
+            val updated = db.update(
+                "livestock",
+                ContentValues().apply {
+                    put("remaining_quantity", next.toInt())
+                },
+                "id = ? AND farm_id = ? AND remaining_quantity = ?",
+                arrayOf(
+                    livestockId,
+                    farmId,
+                    current.second.toString()
+                )
+            )
+
+            check(updated == 1) {
+                "Livestock population update failed."
+            }
+
+            db.insertOrThrow(
+                "livestock_events",
+                null,
+                ContentValues().apply {
+                    put("id", UUID.randomUUID().toString())
+                    put("livestock_id", livestockId)
+                    put("event_type", eventType)
+                    put("quantity", quantity)
+                    put("created_at", now)
+                    put("event_at", eventAt)
+                    put("population_delta", delta)
+                    put("reason", cleanReason)
+                    put("notes", cleanNotes)
+                }
+            )
+
+            db.setTransactionSuccessful()
+            return next.toInt()
+
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun populationHistory(
+        livestockId: String
+    ): List<LocalLivestockEvent> {
+        val db = readableDatabase
+        val farmId = farm(db)?.first ?: return emptyList()
+
+        return db.rawQuery(
+            """
+            SELECT e.id, e.livestock_id, e.event_type,
+                   e.quantity, e.population_delta,
+                   e.event_at, e.created_at,
+                   e.reason, e.notes
+            FROM livestock_events e
+            JOIN livestock l ON l.id = e.livestock_id
+            WHERE e.livestock_id = ? AND l.farm_id = ?
+            ORDER BY e.event_at DESC,
+                     e.created_at DESC,
+                     e.rowid DESC
+            """.trimIndent(),
+            arrayOf(livestockId, farmId)
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        LocalLivestockEvent(
+                            cursor.getString(0),
+                            cursor.getString(1),
+                            cursor.getString(2),
+                            cursor.getInt(3),
+                            cursor.getInt(4),
+                            cursor.getLong(5),
+                            cursor.getLong(6),
+                            cursor.getString(7),
+                            cursor.getString(8)
+                        )
+                    )
+                }
+            }
         }
     }
 

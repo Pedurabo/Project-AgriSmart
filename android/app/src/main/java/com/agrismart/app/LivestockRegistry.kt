@@ -293,6 +293,12 @@ internal fun LivestockRegistryScreen() {
                     )
 
                     Text("Population: ${animal.remaining}")
+
+                    Text(
+                        "Record movement or view history",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         }
@@ -349,27 +355,15 @@ internal fun LivestockRegistryScreen() {
     }
 
     animals.firstOrNull { it.id == selected }?.let { animal ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(animal.code) },
-            text = {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("Species: ${displayName(animal.species)}")
-                    Text("Type: ${displayName(animal.type)}")
-                    Text("Sex: ${displayName(animal.sex)}")
-                    Text("Initial population: ${animal.initial}")
-                    Text("Current population: ${animal.remaining}")
-                    Text("Local identifier: ${animal.id}")
-                    Text("Not synchronized")
-                }
+        LivestockMovementDialog(
+            animal = animal,
+            onDismiss = {
+                selected = null
             },
-            confirmButton = {
-                TextButton(onClick = { selected = null }) {
-                    Text("Close")
-                }
+            onSaved = {
+                selected = null
+                loading = true
+                refreshKey++
             }
         )
     }
