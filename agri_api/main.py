@@ -15,6 +15,7 @@ from agri_api.feed_analytics_routes import create_feed_analytics_router
 from agri_api.health_routes import create_health_router
 from agri_api.medicine_routes import create_medicine_router
 from agri_api.preventive_routes import create_preventive_router
+from agri_api.accounting_routes import create_accounting_router
 from agri_core.registry import LivestockRegistry
 
 
@@ -277,5 +278,6 @@ def create_app(
     app.include_router(create_health_router(database_path))
     app.include_router(create_medicine_router(database_path))
     app.include_router(create_preventive_router(database_path))
+    app.include_router(create_accounting_router(database_path))
 
     return app

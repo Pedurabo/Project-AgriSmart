@@ -18,6 +18,11 @@ from agri_api.health_routes import HEALTH_READ_ROUTES, HEALTH_WRITE_ROUTES
 from agri_api.medicine_routes import MEDICINE_READ_ROUTES, MEDICINE_WRITE_ROUTES
 
 
+from agri_api.accounting_routes import (
+    ACCOUNTING_READ_ROUTES,
+    ACCOUNTING_WRITE_ROUTES,
+)
+
 ROLES = ("owner", "worker", "viewer", "maintainer")
 
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -170,9 +175,10 @@ class SessionStore:
                     (digest(token),),
                 )
 
-    def authorise(self, token, method, route, farm_id):
+    def authorise(self, token, method, route, farm_id, *, identity=False):
 
         subject = None
+        principal = None
         decision = "unauthenticated"
         status = 401
 
@@ -206,6 +212,19 @@ class SessionStore:
                     if row["farm_id"] == farm_id and farm_id:
 
                         if (
+                            (
+                                method == "GET"
+                                and route in ACCOUNTING_READ_ROUTES
+                            )
+                            or (
+                                method == "POST"
+                                and route in ACCOUNTING_WRITE_ROUTES
+                            )
+                        ):
+                            if row["role"] == "owner":
+                                status = 200
+
+                        elif (
                             method == "GET"
                             and route in READ_ROUTES
                             and row["role"] in (
@@ -225,6 +244,11 @@ class SessionStore:
 
                     if status == 200:
                         decision = "allowed"
+                        principal = (
+                            row["subject_id"],
+                            row["role"],
+                            row["farm_id"],
+                        )
 
                 db.execute(
                     """
@@ -243,7 +267,7 @@ class SessionStore:
                     ),
                 )
 
-        return status
+        return (status, principal) if identity else status
 
 
 def create_secure_app(database_path, session_store):
@@ -283,11 +307,12 @@ def create_secure_app(database_path, session_store):
         except ValueError:
             farm_id = None
 
-        status = session_store.authorise(
+        status, principal = session_store.authorise(
             token,
             request.method,
             route,
             farm_id,
+            identity=True,
         )
 
         if status == 401:
@@ -304,6 +329,8 @@ def create_secure_app(database_path, session_store):
                 status_code=403,
                 detail="Access denied",
             )
+
+        request.state.accounting_identity = principal
 
     return create_app(
         database_path,
