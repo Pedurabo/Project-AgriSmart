@@ -538,7 +538,7 @@ class FeedAnalyticsHttpTests(unittest.TestCase):
 
             self.assertEqual(
                 db.execute("PRAGMA user_version").fetchone()[0],
-                10,
+                11,
             )
 
             self.assertEqual(

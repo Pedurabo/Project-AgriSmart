@@ -55,7 +55,7 @@ class MedicineTests(unittest.TestCase):
         self.assertEqual(
             self.db.execute(
                 "PRAGMA user_version"
-            ).fetchone()[0], 10
+            ).fetchone()[0], 11
         )
 
     def test_02_registration(self):
@@ -293,7 +293,7 @@ class MedicineTests(unittest.TestCase):
                 self.assertEqual(
                     migrated.execute(
                         "PRAGMA user_version"
-                    ).fetchone()[0], 10
+                    ).fetchone()[0], 11
                 )
 
                 visits = HealthRegistry(migrated).visits(

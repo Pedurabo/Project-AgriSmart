@@ -328,7 +328,7 @@ class BreedingTests(unittest.TestCase):
                     migrated.execute(
                         "PRAGMA user_version"
                     ).fetchone()[0],
-                    10,
+                    11,
                 )
 
                 self.assertEqual(

@@ -11,7 +11,9 @@ from agri_core.treatment_schema import MIGRATION_V009
 from agri_core.preventive_schema import MIGRATION_V010
 
 
-SCHEMA_VERSION = 10
+from agri_core.accounting_schema import MIGRATION_V011
+
+SCHEMA_VERSION = 11
 
 STATEMENTS = [
 
@@ -168,6 +170,12 @@ def open_database(path=":memory:"):
                 db.execute(statement)
             db.execute("PRAGMA user_version = 10")
             version = 10
+
+        if version == 10:
+            for statement in MIGRATION_V011:
+                db.execute(statement)
+            db.execute("PRAGMA user_version = 11")
+            version = 11
 
         if version != SCHEMA_VERSION:
             raise RuntimeError("Unsupported schema version")

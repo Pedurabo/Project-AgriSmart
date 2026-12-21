@@ -74,7 +74,7 @@ class AdjustmentTests(unittest.TestCase):
                 r=a.register_recipe(f,"R",o,{i:50});a.mix(f,r,"M","2026-01-02",40)
             with closing(open_database(p)) as db:
                 a=AdjustmentRegistry(db)
-                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],10)
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],11)
                 self.assertEqual(a.stock(f,o)["value_ugx"],50)
                 self.assertEqual(a.batches(f)[0]["code"],"M")
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM feed_mix_inputs").fetchone()[0],1)

@@ -405,7 +405,7 @@ class FeedHttpTests(unittest.TestCase):
     def test_15_database_integrity(self):
         with closing(open_database(self.db_path)) as db:
             self.assertEqual(
-                db.execute("PRAGMA user_version").fetchone()[0], 10
+                db.execute("PRAGMA user_version").fetchone()[0], 11
             )
 
             self.assertEqual(
