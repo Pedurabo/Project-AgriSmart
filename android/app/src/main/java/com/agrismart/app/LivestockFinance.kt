@@ -16,8 +16,15 @@ internal data class LivestockTrade(
     val quantity: Int,
     val unitPriceUgx: Long,
     val paidUgx: Long,
-    val eventAt: Long
+    val eventAt: Long,
+    val initialPaidUgx: Long = paidUgx
 ) {
+    val subsequentPaidUgx: Long
+        get() = Math.subtractExact(
+            paidUgx,
+            initialPaidUgx
+        )
+
     val totalUgx: Long
         get() = Math.multiplyExact(
             quantity.toLong(),
@@ -152,3 +159,14 @@ internal object LivestockMoney {
         )
     }
 }
+
+
+internal data class LivestockTradePayment(
+    val requestId: String,
+    val eventId: String,
+    val amountUgx: Long,
+    val paymentAt: Long,
+    val createdAt: Long,
+    val reference: String,
+    val notes: String
+)

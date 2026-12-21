@@ -646,7 +646,14 @@ private fun FarmContactsDialog(
                                 Text("Quantity: ${trade.quantity}")
                                 Text(formatter.format(Date(trade.eventAt)))
 
-                                LivestockTradeHistoryDetails(trade)
+                                LivestockPaymentAccount(
+                                    trade = trade,
+                                    enabled = !loading && error == null,
+                                    onPaymentRecorded = {
+                                        loading = true
+                                        reload++
+                                    }
+                                )
                             }
                         }
                     }

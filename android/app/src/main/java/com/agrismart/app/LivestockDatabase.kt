@@ -38,7 +38,7 @@ internal class LivestockDatabase(context: Context) :
         context.applicationContext,
         "agrismart_local.db",
         null,
-        6
+        7
     ) {
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -58,6 +58,7 @@ internal class LivestockDatabase(context: Context) :
         createFinanceTables(db)
         createFarmSelection(db)
         createContactTables(db)
+        createPaymentTables(db)
     }
 
     private fun countRows(
@@ -154,7 +155,7 @@ internal class LivestockDatabase(context: Context) :
         oldVersion: Int,
         newVersion: Int
     ) {
-        if (oldVersion !in 1..5 || newVersion != 6) {
+        if (oldVersion !in 1..6 || newVersion != 7) {
             error("Unsupported local database migration")
         }
 
@@ -170,7 +171,11 @@ internal class LivestockDatabase(context: Context) :
             createFarmSelection(db)
         }
 
-        createContactTables(db)
+        if (oldVersion < 6) {
+            createContactTables(db)
+        }
+
+        createPaymentTables(db)
 
         db.rawQuery("PRAGMA foreign_key_check", null).use {
             check(!it.moveToFirst()) {
@@ -272,6 +277,106 @@ internal class LivestockDatabase(context: Context) :
 
         db.execSQL("DROP TABLE migration_events")
         db.execSQL("DROP TABLE migration_livestock")
+    }
+
+    private fun createPaymentTables(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE trade_payments (
+                request_id TEXT PRIMARY KEY NOT NULL
+                    CHECK(length(trim(request_id)) BETWEEN 1 AND 100),
+
+                event_id TEXT NOT NULL,
+
+                amount_ugx INTEGER NOT NULL
+                    CHECK(
+                        typeof(amount_ugx) = 'integer'
+                        AND amount_ugx > 0
+                    ),
+
+                payment_at INTEGER NOT NULL
+                    CHECK(
+                        typeof(payment_at) = 'integer'
+                        AND payment_at > 0
+                    ),
+
+                created_at INTEGER NOT NULL
+                    CHECK(
+                        typeof(created_at) = 'integer'
+                        AND created_at >= payment_at
+                    ),
+
+                reference TEXT NOT NULL DEFAULT ''
+                    CHECK(length(reference) <= 100),
+
+                notes TEXT NOT NULL DEFAULT ''
+                    CHECK(length(notes) <= 2000),
+
+                FOREIGN KEY(event_id)
+                    REFERENCES livestock_trades(event_id)
+                    ON DELETE RESTRICT
+            )
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE INDEX trade_payments_event_index
+            ON trade_payments(event_id, payment_at)
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER validate_trade_payment
+            BEFORE INSERT ON trade_payments
+            BEGIN
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1
+                    FROM livestock_trades t
+                    JOIN livestock_events e
+                        ON e.id = t.event_id
+                    WHERE t.event_id = NEW.event_id
+                    AND e.event_type IN ('sale','purchase')
+                    AND NEW.payment_at >= e.event_at
+                    AND NEW.amount_ugx <= (
+                        t.unit_ugx * e.quantity
+                        - t.paid_ugx
+                        - COALESCE((
+                            SELECT SUM(p.amount_ugx)
+                            FROM trade_payments p
+                            WHERE p.event_id = t.event_id
+                        ), 0)
+                    )
+                )
+                THEN RAISE(ABORT, 'Invalid or excessive payment')
+                END;
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_payment_duplicate
+            BEFORE INSERT ON trade_payments
+            WHEN EXISTS (
+                SELECT 1
+                FROM trade_payments
+                WHERE request_id = NEW.request_id
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'Duplicate payment identifier');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_payment_update
+            BEFORE UPDATE ON trade_payments
+            BEGIN
+                SELECT RAISE(ABORT, 'Payment records are immutable');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_payment_delete
+            BEFORE DELETE ON trade_payments
+            BEGIN
+                SELECT RAISE(ABORT, 'Payment records cannot be deleted');
+            END
+        """.trimIndent())
     }
 
     private fun createFinanceTables(db: SQLiteDatabase) {
@@ -1136,7 +1241,7 @@ internal class LivestockDatabase(context: Context) :
                     existing.type == type &&
                     existing.quantity == quantity &&
                     existing.unitPriceUgx == unitPriceUgx &&
-                    existing.paidUgx == paidUgx &&
+                    existing.initialPaidUgx == paidUgx &&
                     linkedContactId(db, existing.eventId) == contactId
                 ) {
                     "Transaction identifier was already used differently."
@@ -1242,8 +1347,13 @@ internal class LivestockDatabase(context: Context) :
                 e.event_type,
                 e.quantity,
                 t.unit_ugx,
-                t.paid_ugx,
-                e.event_at
+                t.paid_ugx + COALESCE((
+                    SELECT SUM(p.amount_ugx)
+                    FROM trade_payments p
+                    WHERE p.event_id = t.event_id
+                ), 0),
+                e.event_at,
+                t.paid_ugx
             FROM livestock_trades t
             JOIN livestock_events e
                 ON e.id = t.event_id
@@ -1269,7 +1379,237 @@ internal class LivestockDatabase(context: Context) :
                             quantity = cursor.getInt(6),
                             unitPriceUgx = cursor.getLong(7),
                             paidUgx = cursor.getLong(8),
-                            eventAt = cursor.getLong(9)
+                            eventAt = cursor.getLong(9),
+                            initialPaidUgx = cursor.getLong(10)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun findTradePayment(
+        db: SQLiteDatabase,
+        requestId: String
+    ): LivestockTradePayment? {
+        return db.rawQuery(
+            """
+            SELECT request_id, event_id, amount_ugx,
+                   payment_at, created_at, reference, notes
+            FROM trade_payments
+            WHERE request_id = ?
+            """.trimIndent(),
+            arrayOf(requestId)
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) {
+                null
+            } else {
+                LivestockTradePayment(
+                    requestId = cursor.getString(0),
+                    eventId = cursor.getString(1),
+                    amountUgx = cursor.getLong(2),
+                    paymentAt = cursor.getLong(3),
+                    createdAt = cursor.getLong(4),
+                    reference = cursor.getString(5),
+                    notes = cursor.getString(6)
+                )
+            }
+        }
+    }
+
+    private fun requireFarmTrade(
+        db: SQLiteDatabase,
+        farmId: String,
+        eventId: String
+    ): LivestockTrade {
+        val requestId = db.rawQuery(
+            """
+            SELECT t.request_id
+            FROM livestock_trades t
+            JOIN livestock_events e
+                ON e.id = t.event_id
+            JOIN livestock l
+                ON l.id = e.livestock_id
+            WHERE t.event_id = ?
+              AND l.farm_id = ?
+            """.trimIndent(),
+            arrayOf(eventId, farmId)
+        ).use { cursor ->
+            require(cursor.moveToFirst()) {
+                "Trade does not belong to the active farm."
+            }
+
+            cursor.getString(0)
+        }
+
+        return readTrades(
+            db,
+            farmId,
+            requestId
+        ).single()
+    }
+
+    fun recordTradePayment(
+        requestId: String,
+        eventId: String,
+        amountUgx: Long,
+        paymentAt: Long,
+        reference: String = "",
+        notes: String = ""
+    ): LivestockTradePayment {
+        val key = requestId.trim()
+        val cleanReference = reference.trim()
+        val cleanNotes = notes.trim()
+        val now = System.currentTimeMillis()
+
+        require(key.length in 1..100) {
+            "A valid payment identifier is required."
+        }
+
+        require(eventId.isNotBlank()) {
+            "Select an existing financial transaction."
+        }
+
+        require(amountUgx > 0L) {
+            "Payment must be greater than zero."
+        }
+
+        require(paymentAt in 1L..now) {
+            "Enter a valid payment date."
+        }
+
+        require(cleanReference.length <= 100) {
+            "Payment reference is too long."
+        }
+
+        require(cleanNotes.length <= 2000) {
+            "Payment notes are too long."
+        }
+
+        val db = writableDatabase
+        db.beginTransaction()
+
+        try {
+            val farmId = requireNotNull(farm(db)) {
+                "Create a farm first."
+            }.first
+
+            val trade = requireFarmTrade(
+                db,
+                farmId,
+                eventId
+            )
+
+            require(paymentAt >= trade.eventAt) {
+                "Payment cannot precede the original trade."
+            }
+
+            val existing = findTradePayment(db, key)
+
+            if (existing != null) {
+                require(
+                    existing.eventId == eventId &&
+                    existing.amountUgx == amountUgx &&
+                    existing.paymentAt == paymentAt &&
+                    existing.reference == cleanReference &&
+                    existing.notes == cleanNotes
+                ) {
+                    "Payment identifier was already used differently."
+                }
+
+                db.setTransactionSuccessful()
+                return existing
+            }
+
+            require(amountUgx <= trade.outstandingUgx) {
+                "Payment exceeds the outstanding balance."
+            }
+
+            db.insertOrThrow(
+                "trade_payments",
+                null,
+                ContentValues().apply {
+                    put("request_id", key)
+                    put("event_id", eventId)
+                    put("amount_ugx", amountUgx)
+                    put("payment_at", paymentAt)
+                    put("created_at", now)
+                    put("reference", cleanReference)
+                    put("notes", cleanNotes)
+                }
+            )
+
+            val result = requireNotNull(
+                findTradePayment(db, key)
+            )
+
+            val updated = requireFarmTrade(
+                db,
+                farmId,
+                eventId
+            )
+
+            check(
+                updated.outstandingUgx ==
+                    Math.subtractExact(
+                        trade.outstandingUgx,
+                        amountUgx
+                    )
+            ) {
+                "Payment reconciliation failed."
+            }
+
+            check(
+                updated.initialPaidUgx ==
+                    trade.initialPaidUgx
+            ) {
+                "Original payment changed unexpectedly."
+            }
+
+            db.setTransactionSuccessful()
+            return result
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun tradePaymentHistory(
+        eventId: String
+    ): List<LivestockTradePayment> {
+        val db = readableDatabase
+        val farmId = farm(db)?.first ?: return emptyList()
+
+        return db.rawQuery(
+            """
+            SELECT p.request_id, p.event_id, p.amount_ugx,
+                   p.payment_at, p.created_at,
+                   p.reference, p.notes
+            FROM trade_payments p
+            JOIN livestock_trades t
+                ON t.event_id = p.event_id
+            JOIN livestock_events e
+                ON e.id = t.event_id
+            JOIN livestock l
+                ON l.id = e.livestock_id
+            WHERE p.event_id = ?
+              AND l.farm_id = ?
+            ORDER BY p.payment_at DESC,
+                     p.created_at DESC,
+                     p.request_id DESC
+            """.trimIndent(),
+            arrayOf(eventId, farmId)
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        LivestockTradePayment(
+                            requestId = cursor.getString(0),
+                            eventId = cursor.getString(1),
+                            amountUgx = cursor.getLong(2),
+                            paymentAt = cursor.getLong(3),
+                            createdAt = cursor.getLong(4),
+                            reference = cursor.getString(5),
+                            notes = cursor.getString(6)
                         )
                     )
                 }

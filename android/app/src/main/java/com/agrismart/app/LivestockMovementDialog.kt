@@ -425,8 +425,16 @@ internal fun LivestockMovementDialog(
                                     financialHistory[event.id]
 
                                 if (financialRecord != null) {
-                                    LivestockTradeHistoryDetails(
-                                        trade = financialRecord
+                                    LivestockPaymentAccount(
+                                        trade = financialRecord,
+                                        enabled = !saving &&
+                                            !confirming &&
+                                            !historyLoading &&
+                                            !historyError,
+                                        onPaymentRecorded = {
+                                            historyLoading = true
+                                            reload++
+                                        }
                                     )
                                 } else if (
                                     event.type == "sale" ||

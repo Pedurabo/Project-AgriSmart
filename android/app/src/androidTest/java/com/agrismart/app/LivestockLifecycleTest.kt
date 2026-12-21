@@ -310,7 +310,7 @@ class LivestockLifecycleTest {
 
         val db = database.readableDatabase
 
-        assertEquals(6, db.version)
+        assertEquals(7, db.version)
 
         db.rawQuery("PRAGMA integrity_check", null).use {
             assertTrue(it.moveToFirst())
@@ -393,12 +393,12 @@ class LivestockLifecycleTest {
 
 
     @Test
-    fun migrateVersionOneToVersionSix() {
+    fun migrateVersionOneToVersionSeven() {
         verifyLegacyMigration(1, "pig")
     }
 
     @Test
-    fun migrateVersionTwoToVersionSix() {
+    fun migrateVersionTwoToVersionSeven() {
         verifyLegacyMigration(2, "chicken")
     }
 
@@ -568,7 +568,7 @@ class LivestockLifecycleTest {
 
         val upgraded = database.writableDatabase
 
-        assertEquals(6, upgraded.version)
+        assertEquals(7, upgraded.version)
 
         assertEquals(
             "Migration test farm",
@@ -654,7 +654,7 @@ class LivestockLifecycleTest {
         database.close()
         database = LivestockDatabase(context)
 
-        assertEquals(6, database.readableDatabase.version)
+        assertEquals(7, database.readableDatabase.version)
         assertEquals(52L, database.summary().total)
         assertEquals(50, database.animals().single().initial)
         assertEquals(52, database.animals().single().remaining)
@@ -897,7 +897,7 @@ class LivestockLifecycleTest {
         assertEquals(original, restored)
         assertEquals(46L, database.summary().total)
         assertEquals(300000L, restored.outstandingUgx)
-        assertEquals(6, database.readableDatabase.version)
+        assertEquals(7, database.readableDatabase.version)
     }
 
     @Test
@@ -974,7 +974,7 @@ class LivestockLifecycleTest {
     }
 
     @Test
-    fun migrateVersionThreeToVersionSix() {
+    fun migrateVersionThreeToVersionSeven() {
         val id = flock()
 
         database.recordPopulationEvent(
@@ -993,6 +993,7 @@ class LivestockLifecycleTest {
         db.execSQL("DROP TRIGGER protect_financial_event_update")
         db.execSQL("DROP TRIGGER protect_financial_event_delete")
         db.execSQL("DROP TRIGGER protect_financial_event_replace")
+        db.execSQL("DROP TABLE trade_payments")
         db.execSQL("DROP TABLE trade_contacts")
         db.execSQL("DROP TABLE farm_contacts")
         db.execSQL("DROP TABLE livestock_trades")
@@ -1004,7 +1005,7 @@ class LivestockLifecycleTest {
 
         database = LivestockDatabase(context)
 
-        assertEquals(6, database.readableDatabase.version)
+        assertEquals(7, database.readableDatabase.version)
         assertEquals(originalAnimal, database.animals().single())
         assertEquals(originalHistory, database.populationHistory(id))
         assertEquals(43L, database.summary().total)
@@ -1169,7 +1170,7 @@ class LivestockLifecycleTest {
     }
 
     @Test
-    fun migrateVersionFourToVersionSix() {
+    fun migrateVersionFourToVersionSeven() {
         val original = database.activeFarmId()
         val animal = flock()
 
@@ -1182,6 +1183,7 @@ class LivestockLifecycleTest {
 
         val db = database.writableDatabase
 
+        db.execSQL("DROP TABLE trade_payments")
         db.execSQL("DROP TABLE trade_contacts")
         db.execSQL("DROP TABLE farm_contacts")
         db.execSQL("DROP TABLE farm_selection")
@@ -1191,7 +1193,7 @@ class LivestockLifecycleTest {
 
         database = LivestockDatabase(context)
 
-        assertEquals(6, database.readableDatabase.version)
+        assertEquals(7, database.readableDatabase.version)
         assertEquals(original, database.activeFarmId())
         assertEquals(history, database.populationHistory(animal))
         assertEquals(trade, database.financialTransactions().single())
@@ -1510,7 +1512,7 @@ class LivestockLifecycleTest {
     }
 
     @Test
-    fun migrateVersionFiveToVersionSix() {
+    fun migrateVersionFiveToVersionSeven() {
         val animal = flock()
 
         val originalFarm = database.activeFarmId()
@@ -1528,6 +1530,7 @@ class LivestockLifecycleTest {
 
         val db = database.writableDatabase
 
+        db.execSQL("DROP TABLE trade_payments")
         db.execSQL("DROP TABLE trade_contacts")
         db.execSQL("DROP TABLE farm_contacts")
         db.version = 5
@@ -1535,7 +1538,7 @@ class LivestockLifecycleTest {
         database.close()
         database = LivestockDatabase(context)
 
-        assertEquals(6, database.readableDatabase.version)
+        assertEquals(7, database.readableDatabase.version)
         assertEquals(originalFarm, database.activeFarmId())
         assertEquals(46L, database.summary().total)
         assertEquals(originalHistory, database.populationHistory(animal))
@@ -1559,4 +1562,790 @@ class LivestockLifecycleTest {
             assertTrue(!it.moveToFirst())
         }
     }
+
+    @Test
+    fun subsequentCustomerPaymentPreservesPopulation() {
+        val id = flock()
+
+        val trade = database.recordTrade(
+            "settlement-sale", id, "sale", 4,
+            200000L, 500000L
+        )
+
+        val populationBefore =
+            database.animals().single().remaining
+
+        val historyBefore =
+            database.populationHistory(id).size
+
+        database.recordTradePayment(
+            "payment-one",
+            trade.eventId,
+            100000L,
+            System.currentTimeMillis(),
+            "RECEIPT-001"
+        )
+
+        val updated =
+            database.financialTransactions().single()
+
+        assertEquals(500000L, updated.initialPaidUgx)
+        assertEquals(100000L, updated.subsequentPaidUgx)
+        assertEquals(600000L, updated.paidUgx)
+        assertEquals(200000L, updated.outstandingUgx)
+
+        assertEquals(
+            populationBefore,
+            database.animals().single().remaining
+        )
+
+        assertEquals(
+            historyBefore,
+            database.populationHistory(id).size
+        )
+
+        assertEquals(
+            600000L,
+            database.financialSummary().receivedUgx
+        )
+    }
+
+    @Test
+    fun supplierPaymentsCanSettleInInstallments() {
+        val id = flock()
+
+        val trade = database.recordTrade(
+            "settlement-purchase", id, "purchase", 10,
+            30000L, 100000L
+        )
+
+        database.recordTradePayment(
+            "supplier-payment-one",
+            trade.eventId,
+            50000L,
+            System.currentTimeMillis()
+        )
+
+        database.recordTradePayment(
+            "supplier-payment-two",
+            trade.eventId,
+            150000L,
+            System.currentTimeMillis()
+        )
+
+        val updated =
+            database.financialTransactions().single()
+
+        assertEquals(300000L, updated.paidUgx)
+        assertEquals(0L, updated.outstandingUgx)
+
+        assertEquals(
+            LivestockPaymentStatus.PAID,
+            updated.paymentStatus
+        )
+
+        assertEquals(
+            2,
+            database.tradePaymentHistory(trade.eventId).size
+        )
+
+        assertEquals(
+            0L,
+            database.financialSummary().payableUgx
+        )
+
+        assertEquals(
+            300000L,
+            database.financialSummary().paidUgx
+        )
+    }
+
+    @Test
+    fun duplicatePaymentRequestIsIdempotent() {
+        val id = flock()
+
+        val trade = database.recordTrade(
+            "duplicate-payment-sale", id, "sale", 4,
+            200000L, 500000L
+        )
+
+        val date = System.currentTimeMillis()
+
+        val first = database.recordTradePayment(
+            "same-payment",
+            trade.eventId,
+            100000L,
+            date
+        )
+
+        val repeated = database.recordTradePayment(
+            "same-payment",
+            trade.eventId,
+            100000L,
+            date
+        )
+
+        assertEquals(first, repeated)
+
+        assertEquals(
+            1,
+            database.tradePaymentHistory(trade.eventId).size
+        )
+
+        reject {
+            database.recordTradePayment(
+                "same-payment",
+                trade.eventId,
+                200000L,
+                date
+            )
+        }
+
+        assertEquals(
+            200000L,
+            database.financialTransactions()
+                .single().outstandingUgx
+        )
+    }
+
+    @Test
+    fun invalidPaymentsPreserveFinancialRecords() {
+        val id = flock()
+
+        val trade = database.recordTrade(
+            "invalid-payment-sale", id, "sale", 4,
+            200000L, 500000L
+        )
+
+        val date = System.currentTimeMillis()
+
+        for (amount in listOf(0L, -1L, 300001L)) {
+            reject {
+                database.recordTradePayment(
+                    "invalid-$amount",
+                    trade.eventId,
+                    amount,
+                    date
+                )
+            }
+        }
+
+        reject {
+            database.recordTradePayment(
+                "future-payment",
+                trade.eventId,
+                1000L,
+                date + 86400000L
+            )
+        }
+
+        assertTrue(
+            database.tradePaymentHistory(
+                trade.eventId
+            ).isEmpty()
+        )
+
+        assertEquals(
+            300000L,
+            database.financialTransactions()
+                .single().outstandingUgx
+        )
+    }
+
+    @Test
+    fun originalTradeRetryAfterPaymentIsSafe() {
+        val id = flock()
+
+        val trade = database.recordTrade(
+            "original-trade-retry", id, "sale", 4,
+            200000L, 500000L
+        )
+
+        database.recordTradePayment(
+            "original-trade-payment",
+            trade.eventId,
+            100000L,
+            System.currentTimeMillis()
+        )
+
+        val repeated = database.recordTrade(
+            "original-trade-retry", id, "sale", 4,
+            200000L, 500000L
+        )
+
+        assertEquals(trade.eventId, repeated.eventId)
+        assertEquals(500000L, repeated.initialPaidUgx)
+        assertEquals(600000L, repeated.paidUgx)
+
+        assertEquals(
+            1,
+            database.financialTransactions().size
+        )
+
+        assertEquals(
+            46,
+            database.animals().single().remaining
+        )
+    }
+
+    @Test
+    fun subsequentPaymentsPersistAfterReopening() {
+        val id = flock()
+
+        val trade = database.recordTrade(
+            "persistent-payment-sale", id, "sale", 4,
+            200000L, 500000L
+        )
+
+        database.recordTradePayment(
+            "persistent-payment",
+            trade.eventId,
+            300000L,
+            System.currentTimeMillis(),
+            "FINAL-PAYMENT",
+            "Full settlement"
+        )
+
+        database.close()
+        database = LivestockDatabase(context)
+
+        val updated =
+            database.financialTransactions().single()
+
+        assertEquals(800000L, updated.paidUgx)
+        assertEquals(0L, updated.outstandingUgx)
+
+        val payment =
+            database.tradePaymentHistory(
+                trade.eventId
+            ).single()
+
+        assertEquals("FINAL-PAYMENT", payment.reference)
+        assertEquals("Full settlement", payment.notes)
+    }
+
+    @Test
+    fun paymentLedgerRejectsUpdateAndDeletion() {
+        val id = flock()
+
+        val trade = database.recordTrade(
+            "immutable-payment-sale", id, "sale", 4,
+            200000L, 500000L
+        )
+
+        database.recordTradePayment(
+            "immutable-payment",
+            trade.eventId,
+            100000L,
+            System.currentTimeMillis()
+        )
+
+        val db = database.writableDatabase
+
+        val statements = listOf(
+            """
+            UPDATE trade_payments
+            SET amount_ugx = 1
+            WHERE request_id = 'immutable-payment'
+            """.trimIndent(),
+
+            """
+            DELETE FROM trade_payments
+            WHERE request_id = 'immutable-payment'
+            """.trimIndent()
+        )
+
+        statements.forEach { statement ->
+            try {
+                db.execSQL(statement)
+                fail("Payment ledger modification was accepted.")
+            } catch (_: android.database.sqlite.SQLiteException) {
+                // Expected database-level rejection.
+            }
+        }
+
+        assertEquals(
+            100000L,
+            database.tradePaymentHistory(
+                trade.eventId
+            ).single().amountUgx
+        )
+    }
+
+    @Test
+    fun failedPaymentInsertionLeavesBalanceUnchanged() {
+        val id = flock()
+
+        val trade = database.recordTrade(
+            "rollback-payment-sale", id, "sale", 4,
+            200000L, 500000L
+        )
+
+        val db = database.writableDatabase
+
+        db.execSQL(
+            """
+            CREATE TEMP TRIGGER reject_test_payment
+            BEFORE INSERT ON trade_payments
+            BEGIN
+                SELECT RAISE(ABORT, 'Injected payment failure');
+            END
+            """.trimIndent()
+        )
+
+        try {
+            try {
+                database.recordTradePayment(
+                    "failed-payment",
+                    trade.eventId,
+                    100000L,
+                    System.currentTimeMillis()
+                )
+
+                fail("Injected payment failure was ignored.")
+            } catch (_: android.database.sqlite.SQLiteException) {
+                // Expected injected failure.
+            }
+        } finally {
+            db.execSQL(
+                "DROP TRIGGER IF EXISTS reject_test_payment"
+            )
+        }
+
+        assertEquals(
+            300000L,
+            database.financialTransactions()
+                .single().outstandingUgx
+        )
+
+        assertTrue(
+            database.tradePaymentHistory(
+                trade.eventId
+            ).isEmpty()
+        )
+    }
+
+
+    @Test
+    fun migrateVersionSixToVersionSevenWithContacts() {
+        check(context.packageName == "com.agrismart.app.qa")
+
+        val farm = requireNotNull(database.activeFarmId())
+        val animal = flock()
+
+        val customer = database.createContact(
+            "customer", "QA migration customer"
+        )
+
+        val supplier = database.createContact(
+            "supplier", "QA migration supplier"
+        )
+
+        val sale = database.recordTrade(
+            "v6-existing-sale", animal,
+            "sale", 4, 200000L, 500000L, customer
+        )
+
+        val purchase = database.recordTrade(
+            "v6-existing-purchase", animal,
+            "purchase", 2, 100000L, 150000L, supplier
+        )
+
+        val originalAnimals = database.animals()
+        val originalHistory = database.populationHistory(animal)
+        val originalContacts = database.contacts()
+        val originalLinks = database.contactTradeLinks()
+        val originalTrades = database.financialTransactions()
+        val originalSummary = database.financialSummary()
+
+        val legacy = database.writableDatabase
+
+        legacy.execSQL("DROP TABLE trade_payments")
+        legacy.version = 6
+
+        assertEquals(6, legacy.version)
+
+        legacy.rawQuery(
+            "SELECT name FROM sqlite_master " +
+                "WHERE type='table' AND name='trade_payments'",
+            null
+        ).use {
+            assertTrue(!it.moveToFirst())
+        }
+
+        database.close()
+        database = LivestockDatabase(context)
+
+        assertEquals(7, database.readableDatabase.version)
+        assertEquals(farm, database.activeFarmId())
+        assertEquals(originalAnimals, database.animals())
+        assertEquals(originalHistory, database.populationHistory(animal))
+        assertEquals(originalContacts, database.contacts())
+        assertEquals(originalLinks, database.contactTradeLinks())
+        assertEquals(originalTrades, database.financialTransactions())
+        assertEquals(originalSummary, database.financialSummary())
+
+        assertEquals(48L, database.summary().total)
+        assertEquals(300000L, database.contactOutstanding(customer))
+        assertEquals(50000L, database.contactOutstanding(supplier))
+
+        assertTrue(database.tradePaymentHistory(sale.eventId).isEmpty())
+        assertTrue(database.tradePaymentHistory(purchase.eventId).isEmpty())
+
+        database.recordTradePayment(
+            "v6-migrated-customer-payment",
+            sale.eventId,
+            100000L,
+            System.currentTimeMillis(),
+            "QA-MIGRATION",
+            "Payment after migration"
+        )
+
+        database.recordTradePayment(
+            "v6-migrated-supplier-payment",
+            purchase.eventId,
+            50000L,
+            System.currentTimeMillis()
+        )
+
+        assertEquals(200000L, database.contactOutstanding(customer))
+        assertEquals(0L, database.contactOutstanding(supplier))
+        assertEquals(48L, database.summary().total)
+        assertEquals(originalHistory, database.populationHistory(animal))
+
+        database.close()
+        database = LivestockDatabase(context)
+
+        assertEquals(7, database.readableDatabase.version)
+        assertEquals(200000L, database.contactOutstanding(customer))
+        assertEquals(0L, database.contactOutstanding(supplier))
+        assertEquals(1, database.tradePaymentHistory(sale.eventId).size)
+        assertEquals(1, database.tradePaymentHistory(purchase.eventId).size)
+
+        database.readableDatabase.rawQuery(
+            "PRAGMA integrity_check", null
+        ).use {
+            assertTrue(it.moveToFirst())
+            assertEquals("ok", it.getString(0))
+        }
+
+        database.readableDatabase.rawQuery(
+            "PRAGMA foreign_key_check", null
+        ).use {
+            assertTrue(!it.moveToFirst())
+        }
+    }
+
+    @Test
+    fun crossFarmPaymentsAreRejected() {
+        check(context.packageName == "com.agrismart.app.qa")
+
+        val firstFarm = requireNotNull(database.activeFarmId())
+        val firstAnimal = flock()
+
+        val customer = database.createContact(
+            "customer", "QA first farm customer"
+        )
+
+        val sale = database.recordTrade(
+            "cross-farm-original-sale",
+            firstAnimal, "sale", 2,
+            100000L, 50000L, customer
+        )
+
+        val paidAt = System.currentTimeMillis()
+
+        database.recordTradePayment(
+            "first-farm-valid-payment",
+            sale.eventId,
+            25000L,
+            paidAt
+        )
+
+        assertEquals(125000L, database.contactOutstanding(customer))
+
+        database.createFarm("QA second payment farm")
+
+        val secondAnimal = flock()
+
+        val secondTrade = database.recordTrade(
+            "second-farm-own-purchase",
+            secondAnimal, "purchase", 1,
+            100000L, 0L
+        )
+
+        reject {
+            database.recordTradePayment(
+                "forbidden-cross-farm-payment",
+                sale.eventId,
+                25000L,
+                System.currentTimeMillis()
+            )
+        }
+
+        reject {
+            database.recordTradePayment(
+                "first-farm-valid-payment",
+                sale.eventId,
+                25000L,
+                paidAt
+            )
+        }
+
+        assertTrue(
+            "Another farm's payment history must not be visible.",
+            database.tradePaymentHistory(sale.eventId).isEmpty()
+        )
+
+        assertEquals(1, database.financialTransactions().size)
+        assertEquals(
+            secondTrade,
+            database.financialTransactions().single()
+        )
+
+        assertTrue(
+            database.tradePaymentHistory(secondTrade.eventId).isEmpty()
+        )
+
+        assertEquals(51L, database.summary().total)
+
+        database.switchFarm(firstFarm)
+
+        assertEquals(125000L, database.contactOutstanding(customer))
+        assertEquals(1, database.tradePaymentHistory(sale.eventId).size)
+        assertEquals(48L, database.summary().total)
+
+        reject {
+            database.recordTradePayment(
+                "reverse-cross-farm-payment",
+                secondTrade.eventId,
+                10000L,
+                System.currentTimeMillis()
+            )
+        }
+    }
+
+    @Test
+    fun concurrentPaymentsCannotOverpay() {
+        check(context.packageName == "com.agrismart.app.qa")
+
+        val animal = flock()
+
+        val trade = database.recordTrade(
+            "concurrent-original-sale",
+            animal, "sale", 1,
+            100000L, 0L
+        )
+
+        val originalHistory = database.populationHistory(animal)
+
+        val first = LivestockDatabase(context)
+        val second = LivestockDatabase(context)
+
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(2)
+
+        val ready = java.util.concurrent.CountDownLatch(2)
+        val start = java.util.concurrent.CountDownLatch(1)
+
+        val paidAt = System.currentTimeMillis()
+
+        try {
+            first.writableDatabase
+            second.writableDatabase
+
+            fun submit(
+                helper: LivestockDatabase,
+                request: String
+            ): java.util.concurrent.Future<Boolean> {
+                return executor.submit(
+                    java.util.concurrent.Callable<Boolean> {
+                        ready.countDown()
+
+                        check(
+                            start.await(
+                                15,
+                                java.util.concurrent.TimeUnit.SECONDS
+                            )
+                        ) {
+                            "Concurrent start timed out"
+                        }
+
+                        try {
+                            helper.recordTradePayment(
+                                request,
+                                trade.eventId,
+                                75000L,
+                                paidAt
+                            )
+                            true
+                        } catch (_: IllegalArgumentException) {
+                            false
+                        }
+                    }
+                )
+            }
+
+            val resultOne = submit(first, "concurrent-payment-one")
+            val resultTwo = submit(second, "concurrent-payment-two")
+
+            assertTrue(
+                ready.await(
+                    15,
+                    java.util.concurrent.TimeUnit.SECONDS
+                )
+            )
+
+            start.countDown()
+
+            val outcomes = listOf(
+                resultOne.get(
+                    30,
+                    java.util.concurrent.TimeUnit.SECONDS
+                ),
+                resultTwo.get(
+                    30,
+                    java.util.concurrent.TimeUnit.SECONDS
+                )
+            )
+
+            assertEquals(1, outcomes.count { it })
+            assertEquals(1, outcomes.count { !it })
+
+        } finally {
+            start.countDown()
+            executor.shutdownNow()
+
+            check(
+                executor.awaitTermination(
+                    30,
+                    java.util.concurrent.TimeUnit.SECONDS
+                )
+            ) {
+                "Concurrent payment workers did not terminate"
+            }
+
+            first.close()
+            second.close()
+        }
+
+        val history = database.tradePaymentHistory(trade.eventId)
+
+        assertEquals(1, history.size)
+        assertEquals(75000L, history.single().amountUgx)
+
+        val restored = database.financialTransactions().single()
+
+        assertEquals(75000L, restored.paidUgx)
+        assertEquals(25000L, restored.outstandingUgx)
+        assertEquals(0L, restored.initialPaidUgx)
+
+        assertEquals(49L, database.summary().total)
+        assertEquals(originalHistory, database.populationHistory(animal))
+
+        database.recordTradePayment(
+            "concurrent-remaining-settlement",
+            trade.eventId,
+            25000L,
+            System.currentTimeMillis()
+        )
+
+        assertEquals(
+            0L,
+            database.financialTransactions().single().outstandingUgx
+        )
+
+        assertEquals(
+            2,
+            database.tradePaymentHistory(trade.eventId).size
+        )
+    }
+
+    @Test
+    fun directSqlOverpaymentIsRejected() {
+        check(context.packageName == "com.agrismart.app.qa")
+
+        val animal = flock()
+
+        val trade = database.recordTrade(
+            "direct-sql-original-sale",
+            animal, "sale", 1,
+            100000L, 25000L
+        )
+
+        database.recordTradePayment(
+            "direct-sql-valid-payment",
+            trade.eventId,
+            25000L,
+            System.currentTimeMillis()
+        )
+
+        val originalHistory = database.populationHistory(animal)
+        val originalTrade = database.financialTransactions().single()
+        val originalPayments = database.tradePaymentHistory(trade.eventId)
+
+        val now = System.currentTimeMillis()
+
+        try {
+            database.writableDatabase.execSQL(
+                """
+                INSERT INTO trade_payments(
+                    request_id,
+                    event_id,
+                    amount_ugx,
+                    payment_at,
+                    created_at,
+                    reference,
+                    notes
+                ) VALUES(?,?,?,?,?,?,?)
+                """.trimIndent(),
+                arrayOf<Any>(
+                    "forbidden-direct-sql-overpayment",
+                    trade.eventId,
+                    50001L,
+                    now,
+                    now,
+                    "",
+                    ""
+                )
+            )
+
+            fail("Database accepted an excessive payment.")
+
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            // Expected database constraint rejection.
+        }
+
+        assertEquals(
+            originalTrade,
+            database.financialTransactions().single()
+        )
+
+        assertEquals(
+            originalPayments,
+            database.tradePaymentHistory(trade.eventId)
+        )
+
+        assertEquals(50000L, originalTrade.outstandingUgx)
+        assertEquals(49L, database.summary().total)
+        assertEquals(originalHistory, database.populationHistory(animal))
+
+        database.recordTradePayment(
+            "direct-sql-final-settlement",
+            trade.eventId,
+            50000L,
+            System.currentTimeMillis()
+        )
+
+        assertEquals(
+            0L,
+            database.financialTransactions().single().outstandingUgx
+        )
+
+        database.readableDatabase.rawQuery(
+            "PRAGMA foreign_key_check", null
+        ).use {
+            assertTrue(!it.moveToFirst())
+        }
+    }
+
 }
