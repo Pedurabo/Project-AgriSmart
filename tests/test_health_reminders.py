@@ -116,7 +116,7 @@ class HealthReminderTests(unittest.TestCase):
     def test_01_schema_retained(self):
         self.assertEqual(
             self.db.execute("PRAGMA user_version").fetchone()[0],
-            11
+            12
         )
 
     def test_02_empty_report(self):

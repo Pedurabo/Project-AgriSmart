@@ -110,3 +110,11 @@ are not modified by the acceptance workflow.
 Accounting periods, financial closing, automatic
 operational journals, historical backfill and integrated
 client reporting remain subsequent milestones.
+
+## V012 accounting periods
+
+Four owner-only period management endpoints extend the
+original six financial HTTP endpoints.
+
+See [Accounting periods](ACCOUNTING-PERIODS.md) for the
+closing rules, endpoints and deployment limitations.

@@ -18,6 +18,7 @@ from pydantic import (
 
 from agri_core.accounting import CHART, Ledger, day
 from agri_core.database import open_database
+from agri_core.accounting_periods import AccountingPeriods
 
 
 PREFIX = "/api/v1/farms/{farm_id}/accounting"
@@ -28,6 +29,8 @@ ACCOUNTING_READ_ROUTES = frozenset(
         "/journals",
         "/journals/{journal_id}",
         "/trial-balance",
+        "/periods",
+        "/periods/{period_id}",
     )
 )
 
@@ -35,6 +38,8 @@ ACCOUNTING_WRITE_ROUTES = frozenset(
     PREFIX + suffix for suffix in (
         "/journals",
         "/journals/{journal_id}/reverse",
+        "/periods",
+        "/periods/{period_id}/close",
     )
 )
 
@@ -103,6 +108,20 @@ class ReversalInput(StrictInput):
     @classmethod
     def validate_day(cls, value):
         return day(value)
+
+
+class PeriodInput(StrictInput):
+    starts_on: str
+    ends_on: str
+
+    @field_validator("starts_on", "ends_on")
+    @classmethod
+    def validate_dates(cls, value):
+        return day(value)
+
+
+class PeriodCloseInput(StrictInput):
+    reason: Reference
 
 
 def query_day(value):
@@ -377,5 +396,80 @@ def create_accounting_router(database_path):
         return execute(
             request, farm_id, run, read=True
         )
+
+    def period_service(db, ledger, farm):
+        return AccountingPeriods(
+            db, farm, ledger.actor, "owner"
+        )
+
+    @router.post("/periods", status_code=201)
+    def create_period(
+        request: Request,
+        farm_id: UUID,
+        data: PeriodInput,
+    ):
+        def run(db, ledger, farm):
+            service = period_service(db, ledger, farm)
+            key = service.create(
+                data.starts_on, data.ends_on
+            )
+            return service.get(key)
+
+        return execute(request, farm_id, run)
+
+    @router.get("/periods")
+    def list_periods(
+        request: Request,
+        farm_id: UUID,
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0, le=2147483647),
+    ):
+        return execute(
+            request,
+            farm_id,
+            lambda db, ledger, farm: period_service(
+                db, ledger, farm
+            ).list(limit, offset),
+            read=True,
+        )
+
+    @router.get("/periods/{period_id}")
+    def get_period(
+        request: Request,
+        farm_id: UUID,
+        period_id: UUID,
+    ):
+        def run(db, ledger, farm):
+            result = period_service(
+                db, ledger, farm
+            ).get(str(period_id))
+
+            if result is None:
+                raise HTTPException(404, "Period not found")
+
+            return result
+
+        return execute(
+            request, farm_id, run, read=True
+        )
+
+    @router.post("/periods/{period_id}/close")
+    def close_period(
+        request: Request,
+        farm_id: UUID,
+        period_id: UUID,
+        data: PeriodCloseInput,
+    ):
+        def run(db, ledger, farm):
+            service = period_service(db, ledger, farm)
+
+            if service.get(str(period_id)) is None:
+                raise HTTPException(404, "Period not found")
+
+            return service.close(
+                str(period_id), data.reason
+            )
+
+        return execute(request, farm_id, run)
 
     return router

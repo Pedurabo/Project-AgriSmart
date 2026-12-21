@@ -544,7 +544,7 @@ class MedicineHttpTests(unittest.TestCase):
         with closing(open_database(self.db_path)) as db:
             self.assertEqual(
                 db.execute("PRAGMA user_version").fetchone()[0],
-                11,
+                12,
             )
             self.assertEqual(
                 db.execute("PRAGMA integrity_check").fetchone()[0],

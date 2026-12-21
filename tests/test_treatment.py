@@ -78,7 +78,7 @@ class TreatmentTests(unittest.TestCase):
         self.assertEqual(
             self.db.execute(
                 "PRAGMA user_version"
-            ).fetchone()[0], 11
+            ).fetchone()[0], 12
         )
 
     def test_02_treatment_registration(self):
@@ -416,7 +416,7 @@ class TreatmentTests(unittest.TestCase):
                 self.assertEqual(
                     migrated.execute(
                         "PRAGMA user_version"
-                    ).fetchone()[0], 11
+                    ).fetchone()[0], 12
                 )
 
                 tx = TreatmentRegistry(migrated)
