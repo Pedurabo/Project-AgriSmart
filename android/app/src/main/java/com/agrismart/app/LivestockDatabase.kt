@@ -752,6 +752,40 @@ internal class LivestockDatabase(context: Context) :
         }
     }
 
+    fun documentAccount(contactId: String): DocumentAccount {
+        val db = readableDatabase
+
+        db.beginTransactionNonExclusive()
+
+        try {
+            val selectedFarm = requireNotNull(farm(db))
+
+            val contact = contacts().singleOrNull {
+                it.id == contactId
+            } ?: error("Contact is not in the active farm.")
+
+            val trades = contactTransactions(contactId)
+
+            val payments = trades.associate {
+                it.eventId to tradePaymentHistory(it.eventId)
+            }
+
+            val account = DocumentAccount(
+                farmId = selectedFarm.first,
+                farmName = selectedFarm.second,
+                contact = contact,
+                entries = FinancialDocumentEngine.ledger(
+                    contact, trades, payments
+                )
+            )
+
+            db.setTransactionSuccessful()
+            return account
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun contactOutstanding(contactId: String): Long =
         contactTransactions(contactId).fold(0L) { total, trade ->
             Math.addExact(total, trade.outstandingUgx)

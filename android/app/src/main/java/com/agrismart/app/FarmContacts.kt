@@ -620,6 +620,11 @@ private fun FarmContactsDialog(
                         }
                     }
 
+                    FinancialDocumentsButton(
+                        contactId = contact.id,
+                        enabled = !loading && error == null
+                    )
+
                     Text(
                         "Transactions (${selected.trades.size})",
                         fontWeight = FontWeight.Bold
