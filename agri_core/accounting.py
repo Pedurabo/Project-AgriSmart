@@ -94,6 +94,7 @@ class Ledger:
         lines,
         *,
         reversal=None,
+        provenance=None,
     ):
 
         db = self.db
@@ -113,6 +114,16 @@ class Ledger:
         when = day(when)
         source = text(source)
         memo = text(memo)
+
+        if provenance is not None:
+            if reversal is not None:
+                raise ValueError("Reversal inherits provenance")
+            if type(provenance) is not tuple or len(provenance) != 2:
+                raise ValueError("Invalid structured provenance")
+            source_type, source_id = map(text, provenance)
+            from agri_core.provenance_schema import SOURCE_QUERIES
+            if source_type not in SOURCE_QUERIES:
+                raise ValueError("Unknown operational source type")
 
         identifier = str(uuid4())
 
@@ -210,6 +221,20 @@ class Ledger:
                     for code, value in rows
                 ],
             )
+
+            if provenance is not None:
+                db.execute(
+                    """
+                    INSERT INTO journal_provenance(
+                        farm,journal_id,source_type,
+                        source_id,recorded_by
+                    ) VALUES (?,?,?,?,?)
+                    """,
+                    (
+                        farm, identifier, source_type,
+                        source_id, self.actor,
+                    ),
+                )
 
             db.execute(
                 """

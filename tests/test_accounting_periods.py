@@ -46,7 +46,7 @@ class PeriodDomain(unittest.TestCase):
         self.assertEqual(
             self.db.execute(
                 "PRAGMA user_version"
-            ).fetchone()[0], 12
+            ).fetchone()[0], 13
         )
 
     def test_02_create(self):
@@ -288,6 +288,11 @@ class PeriodDomain(unittest.TestCase):
                 original = snapshot(db)
 
                 with db:
+                    # Remove V013 objects before simulating V011.
+                    db.execute(
+                        "DROP TRIGGER provenance_validate_journal"
+                    )
+                    db.execute("DROP TABLE journal_provenance")
                     db.execute(
                         "DROP TRIGGER accounting_period_closed_posting"
                     )
@@ -306,7 +311,7 @@ class PeriodDomain(unittest.TestCase):
                 self.assertEqual(
                     db.execute(
                         "PRAGMA user_version"
-                    ).fetchone()[0], 12
+                    ).fetchone()[0], 13
                 )
                 self.assertEqual(original, snapshot(db))
                 self.assertEqual(

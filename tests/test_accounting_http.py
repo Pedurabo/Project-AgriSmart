@@ -568,7 +568,7 @@ class AccountingHTTP(unittest.TestCase):
                 db.execute(
                     "PRAGMA user_version"
                 ).fetchone()[0],
-                12,
+                13,
             )
 
     def test_14_insecure_mode_fails_closed(self):

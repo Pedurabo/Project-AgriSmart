@@ -118,3 +118,7 @@ original six financial HTTP endpoints.
 
 See [Accounting periods](ACCOUNTING-PERIODS.md) for the
 closing rules, endpoints and deployment limitations.
+
+## Structured financial provenance
+
+See [ACCOUNTING-PROVENANCE.md](ACCOUNTING-PROVENANCE.md) for V013 source verification and provenance endpoints.

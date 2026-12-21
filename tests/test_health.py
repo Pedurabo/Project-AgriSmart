@@ -60,7 +60,7 @@ class HealthTests(unittest.TestCase):
     def test_01_schema(self):
         self.assertEqual(
             self.db.execute("PRAGMA user_version").fetchone()[0],
-            12,
+            13,
         )
 
     def test_02_visit(self):
@@ -303,7 +303,7 @@ class HealthTests(unittest.TestCase):
                 self.assertEqual(
                     migrated.execute(
                         "PRAGMA user_version"
-                    ).fetchone()[0], 12
+                    ).fetchone()[0], 13
                 )
                 self.assertEqual(
                     LivestockRegistry(migrated).population(

@@ -4,6 +4,8 @@ import sqlite3
 
 from contextlib import closing
 from uuid import UUID
+from typing import Literal
+from agri_core.accounting_provenance import AccountingProvenance
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -31,6 +33,8 @@ ACCOUNTING_READ_ROUTES = frozenset(
         "/trial-balance",
         "/periods",
         "/periods/{period_id}",
+        "/provenance",
+        "/journals/{journal_id}/provenance",
     )
 )
 
@@ -81,7 +85,18 @@ class JournalLine(StrictInput):
         return value
 
 
+class ProvenanceInput(StrictInput):
+    source_type: Literal[
+        "livestock_sale",
+        "feed_purchase",
+        "medicine_purchase",
+        "veterinary_service",
+    ]
+    source_id: UUID
+
+
 class JournalInput(StrictInput):
+    provenance: ProvenanceInput | None = None
 
     day: str
     source: Reference
@@ -346,6 +361,14 @@ def create_accounting_router(database_path):
                         (line.code, line.amount_ugx)
                         for line in data.lines
                     ],
+                    provenance=(
+                        (
+                            data.provenance.source_type,
+                            str(data.provenance.source_id),
+                        )
+                        if data.provenance is not None
+                        else None
+                    ),
                 )
             },
         )
@@ -471,5 +494,37 @@ def create_accounting_router(database_path):
             )
 
         return execute(request, farm_id, run)
+
+    @router.get("/provenance")
+    def list_provenance(
+        request: Request,
+        farm_id: UUID,
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0, le=2147483647),
+    ):
+        return execute(
+            request,
+            farm_id,
+            lambda db, ledger, farm: AccountingProvenance(
+                db, farm, ledger.actor, "owner"
+            ).list(limit, offset),
+            read=True,
+        )
+
+    @router.get("/journals/{journal_id}/provenance")
+    def get_provenance(
+        request: Request,
+        farm_id: UUID,
+        journal_id: UUID,
+    ):
+        def run(db, ledger, farm):
+            journal(db, farm, str(journal_id))
+            return {
+                "provenance": AccountingProvenance(
+                    db, farm, ledger.actor, "owner"
+                ).get(str(journal_id))
+            }
+
+        return execute(request, farm_id, run, read=True)
 
     return router

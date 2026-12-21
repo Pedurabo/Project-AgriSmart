@@ -442,7 +442,7 @@ class FeedAnalyticsTests(unittest.TestCase):
     def test_20_database_integrity(self):
         self.assertEqual(
             self.db.execute("PRAGMA user_version").fetchone()[0],
-            12,
+            13,
         )
 
         self.assertEqual(
