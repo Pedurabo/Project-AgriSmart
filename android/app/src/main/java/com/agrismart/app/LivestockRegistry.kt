@@ -185,7 +185,26 @@ internal fun LivestockRegistryScreen() {
                 farmName.orEmpty(),
                 style = MaterialTheme.typography.headlineSmall
             )
-            Text("Local workspace - not synchronized")
+            Text("Active farm - stored on this phone")
+
+            FarmContactsButton(
+                enabled = !saving
+            )
+
+            FarmManagementButton(
+                enabled = !saving,
+                onChanged = {
+                    selected = null
+                    registering = false
+                    search = ""
+                    filter = "all"
+                    animals = emptyList()
+                    farmName = null
+                    error = null
+                    loading = true
+                    refreshKey++
+                }
+            )
         }
 
         item {

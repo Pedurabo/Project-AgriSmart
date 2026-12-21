@@ -112,6 +112,30 @@ internal fun LivestockMovementDialog(
         mutableIntStateOf(20)
     }
 
+    var selectedContactId by rememberSaveable(animal.id) {
+        mutableStateOf<String?>(null)
+    }
+
+    var selectedContactName by rememberSaveable(animal.id) {
+        mutableStateOf<String?>(null)
+    }
+
+    var unitPrice by rememberSaveable(animal.id) {
+        mutableStateOf("")
+    }
+
+    var payment by rememberSaveable(animal.id) {
+        mutableStateOf("")
+    }
+
+    var tradeRequestId by rememberSaveable(animal.id) {
+        mutableStateOf(java.util.UUID.randomUUID().toString())
+    }
+
+    var financialHistory by remember(animal.id) {
+        mutableStateOf(emptyMap<String, LivestockTrade>())
+    }
+
     val formatter = remember {
         DateFormat.getDateTimeInstance(
             DateFormat.MEDIUM,
@@ -143,6 +167,26 @@ internal fun LivestockMovementDialog(
 
     val correction = selectedKey.startsWith("correction_")
 
+    val financial =
+        selectedKey == "sale" || selectedKey == "purchase"
+
+    val isSale = selectedKey == "sale"
+
+    val financialTotal = calculateTradeTotal(
+        amount,
+        unitPrice
+    )
+
+    val paymentAmount = payment.toLongOrNull()
+
+    val financialValid =
+        !financial ||
+        (
+            financialTotal != null &&
+            paymentAmount != null &&
+            paymentAmount in 0L..financialTotal
+        )
+
     val resulting = when {
         selected == null -> animal.remaining.toLong()
         selected.increase -> animal.remaining.toLong() + amount
@@ -157,6 +201,7 @@ internal fun LivestockMovementDialog(
     val valid =
         selected != null &&
         validAmount &&
+        financialValid &&
         (!correction || reason.isNotBlank()) &&
         reason.length <= 250 &&
         notes.length <= 2000 &&
@@ -169,11 +214,20 @@ internal fun LivestockMovementDialog(
         historyError = false
 
         try {
-            history = withContext(Dispatchers.IO) {
-                LivestockDatabase(context).use {
-                    it.populationHistory(animal.id)
+            val loaded = withContext(Dispatchers.IO) {
+                LivestockDatabase(context).use { db ->
+                    val events = db.populationHistory(animal.id)
+
+                    val trades = db.financialTransactions()
+                        .filter { it.livestockId == animal.id }
+                        .associateBy { it.eventId }
+
+                    events to trades
                 }
             }
+
+            history = loaded.first
+            financialHistory = loaded.second
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -287,6 +341,13 @@ internal fun LivestockMovementDialog(
                             quantity = "1"
                             reason = ""
                             notes = ""
+                            unitPrice = ""
+                            payment = ""
+                            selectedContactId = null
+                            selectedContactName = null
+
+                            tradeRequestId =
+                                java.util.UUID.randomUUID().toString()
                             error = null
                             editing = true
                         }
@@ -360,6 +421,23 @@ internal fun LivestockMovementDialog(
                                     style = MaterialTheme.typography.bodySmall
                                 )
 
+                                val financialRecord =
+                                    financialHistory[event.id]
+
+                                if (financialRecord != null) {
+                                    LivestockTradeHistoryDetails(
+                                        trade = financialRecord
+                                    )
+                                } else if (
+                                    event.type == "sale" ||
+                                    event.type == "purchase"
+                                ) {
+                                    Text(
+                                        "Financial amount not recorded",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+
                                 if (event.reason.isNotBlank()) {
                                     Text("Reason: ${event.reason}")
                                 }
@@ -414,6 +492,15 @@ internal fun LivestockMovementDialog(
                                 DropdownMenuItem(
                                     text = { Text(option.label) },
                                     onClick = {
+                                        if (selectedKey != option.key) {
+                                            selectedContactId = null
+                                            selectedContactName = null
+                                            unitPrice = ""
+                                            payment = ""
+                                            reason = ""
+                                            notes = ""
+                                        }
+
                                         selectedKey = option.key
                                         expanded = false
                                         error = null
@@ -451,47 +538,76 @@ internal fun LivestockMovementDialog(
                         )
                     }
 
-                    OutlinedTextField(
-                        value = reason,
-                        onValueChange = {
-                            if (it.length <= 250) {
-                                reason = it
+                    if (financial) {
+                        FarmContactSelector(
+                            role = if (isSale) "customer" else "supplier",
+                            selectedId = selectedContactId,
+                            enabled = !saving,
+                            onSelected = { id, name ->
+                                selectedContactId = id
+                                selectedContactName = name
                                 error = null
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !saving,
-                        label = {
-                            Text(
-                                if (correction) {
-                                    "Reason (required)"
-                                } else {
-                                    "Reason (optional)"
-                                }
-                            )
-                        },
-                        maxLines = 3,
-                        supportingText = {
-                            Text("${reason.length}/250")
-                        }
-                    )
+                        )
 
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = {
-                            if (it.length <= 2000) {
-                                notes = it
+                        LivestockFinancialFields(
+                            sale = isSale,
+                            quantity = amount,
+                            unitPrice = unitPrice,
+                            payment = payment,
+                            enabled = !saving,
+                            onPriceChanged = {
+                                unitPrice = it
+                                error = null
+                            },
+                            onPaymentChanged = {
+                                payment = it
+                                error = null
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !saving,
-                        label = { Text("Additional notes") },
-                        minLines = 2,
-                        maxLines = 5,
-                        supportingText = {
-                            Text("${notes.length}/2000")
-                        }
-                    )
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = reason,
+                            onValueChange = {
+                                if (it.length <= 250) {
+                                    reason = it
+                                    error = null
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !saving,
+                            label = {
+                                Text(
+                                    if (correction) {
+                                        "Reason (required)"
+                                    } else {
+                                        "Reason (optional)"
+                                    }
+                                )
+                            },
+                            maxLines = 3,
+                            supportingText = {
+                                Text("${reason.length}/250")
+                            }
+                        )
+
+                        OutlinedTextField(
+                            value = notes,
+                            onValueChange = {
+                                if (it.length <= 2000) {
+                                    notes = it
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !saving,
+                            label = { Text("Additional notes") },
+                            minLines = 2,
+                            maxLines = 5,
+                            supportingText = {
+                                Text("${notes.length}/2000")
+                            }
+                        )
+                    }
 
                     if (selected != null && validAmount) {
                         Surface(
@@ -580,12 +696,74 @@ internal fun LivestockMovementDialog(
                     Text("Livestock: ${animal.code}")
                     Text("Activity: ${selected.label}")
                     Text("Quantity: $amount")
+
+                    if (financial) {
+                        Text(
+                            (if (isSale) "Customer: " else "Supplier: ") +
+                                (selectedContactName ?: "Unassigned")
+                        )
+
+                        if (
+                            selectedContactId == null &&
+                            financialTotal != null &&
+                            paymentAmount != null &&
+                            paymentAmount < financialTotal
+                        ) {
+                            Text(
+                                "This balance will not be associated " +
+                                    "with a named contact.",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                     Text("Current quantity: ${animal.remaining}")
 
                     Text(
                         "New quantity: $resulting",
                         fontWeight = FontWeight.Bold
                     )
+
+                    if (
+                        financial &&
+                        financialTotal != null &&
+                        paymentAmount != null
+                    ) {
+                        HorizontalDivider()
+
+                        Text(
+                            "Unit price: " +
+                                formatAgriUgx(
+                                    unitPrice.toLongOrNull() ?: 0L
+                                )
+                        )
+
+                        Text(
+                            if (isSale) {
+                                "Total sale: " +
+                                    formatAgriUgx(financialTotal)
+                            } else {
+                                "Total purchase: " +
+                                    formatAgriUgx(financialTotal)
+                            },
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            if (isSale) {
+                                "Received: " +
+                                    formatAgriUgx(paymentAmount)
+                            } else {
+                                "Paid: " +
+                                    formatAgriUgx(paymentAmount)
+                            }
+                        )
+
+                        LivestockPaymentPreview(
+                            sale = isSale,
+                            total = financialTotal,
+                            paid = paymentAmount
+                        )
+                    }
 
                     if (reason.isNotBlank()) {
                         Text("Reason: ${reason.trim()}")
@@ -610,18 +788,41 @@ internal fun LivestockMovementDialog(
                             val eventQuantity = amount
                             val eventReason = reason.trim()
                             val eventNotes = notes.trim()
+                            val financialEvent = financial
+                            val requestKey = tradeRequestId
+                            val confirmedContact = selectedContactId
+                            val confirmedPrice = unitPrice.toLongOrNull()
+                            val confirmedPayment = payment.toLongOrNull()
 
                             scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) {
                                         LivestockDatabase(context).use { db ->
-                                            db.recordPopulationEvent(
-                                                livestockId = animal.id,
-                                                eventType = eventType,
-                                                quantity = eventQuantity,
-                                                reason = eventReason,
-                                                notes = eventNotes
-                                            )
+                                            if (financialEvent) {
+                                                db.recordTrade(
+                                                    requestId = requestKey,
+                                                    livestockId = animal.id,
+                                                    type = eventType,
+                                                    quantity = eventQuantity,
+                                                    unitPriceUgx = requireNotNull(
+                                                        confirmedPrice
+                                                    ),
+                                                    paidUgx = requireNotNull(
+                                                        confirmedPayment
+                                                    ),
+                                                    contactId = confirmedContact
+                                                )
+                                            } else {
+                                                db.recordPopulationEvent(
+                                                    livestockId = animal.id,
+                                                    eventType = eventType,
+                                                    quantity = eventQuantity,
+                                                    reason = eventReason,
+                                                    notes = eventNotes
+                                                )
+                                            }
+
+                                            Unit
                                         }
                                     }
 

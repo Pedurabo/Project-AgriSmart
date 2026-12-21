@@ -38,7 +38,7 @@ internal class LivestockDatabase(context: Context) :
         context.applicationContext,
         "agrismart_local.db",
         null,
-        3
+        6
     ) {
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -55,6 +55,9 @@ internal class LivestockDatabase(context: Context) :
         """.trimIndent())
 
         createLivestockTables(db)
+        createFinanceTables(db)
+        createFarmSelection(db)
+        createContactTables(db)
     }
 
     private fun countRows(
@@ -151,10 +154,32 @@ internal class LivestockDatabase(context: Context) :
         oldVersion: Int,
         newVersion: Int
     ) {
-        if (oldVersion !in 1..2 || newVersion != 3) {
+        if (oldVersion !in 1..5 || newVersion != 6) {
             error("Unsupported local database migration")
         }
 
+        if (oldVersion < 3) {
+            migrateLegacyLivestock(db)
+        }
+
+        if (oldVersion < 4) {
+            createFinanceTables(db)
+        }
+
+        if (oldVersion < 5) {
+            createFarmSelection(db)
+        }
+
+        createContactTables(db)
+
+        db.rawQuery("PRAGMA foreign_key_check", null).use {
+            check(!it.moveToFirst()) {
+                "Financial migration foreign key failure"
+            }
+        }
+    }
+
+    private fun migrateLegacyLivestock(db: SQLiteDatabase) {
         val livestockCount = countRows(db, "livestock")
         val eventCount = countRows(db, "livestock_events")
         val farmCount = countRows(db, "farms")
@@ -249,41 +274,561 @@ internal class LivestockDatabase(context: Context) :
         db.execSQL("DROP TABLE migration_livestock")
     }
 
+    private fun createFinanceTables(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE livestock_trades (
+                request_id TEXT PRIMARY KEY NOT NULL
+                    CHECK(length(trim(request_id)) BETWEEN 1 AND 100),
+
+                event_id TEXT NOT NULL UNIQUE,
+
+                unit_ugx INTEGER NOT NULL
+                    CHECK(
+                        typeof(unit_ugx) = 'integer'
+                        AND unit_ugx > 0
+                    ),
+
+                paid_ugx INTEGER NOT NULL
+                    CHECK(
+                        typeof(paid_ugx) = 'integer'
+                        AND paid_ugx >= 0
+                    ),
+
+                FOREIGN KEY(event_id)
+                    REFERENCES livestock_events(id)
+                    ON DELETE RESTRICT
+            )
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER validate_trade
+            BEFORE INSERT ON livestock_trades
+            BEGIN
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1
+                    FROM livestock_events e
+                    WHERE e.id = NEW.event_id
+                    AND e.event_type IN ('sale','purchase')
+                    AND typeof(e.quantity) = 'integer'
+                    AND e.quantity BETWEEN 1 AND 1000000
+                    AND NEW.unit_ugx <=
+                        9223372036854775807 / e.quantity
+                    AND NEW.paid_ugx <=
+                        NEW.unit_ugx * e.quantity
+                )
+                THEN RAISE(ABORT, 'Invalid financial transaction')
+                END;
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_trade_duplicate
+            BEFORE INSERT ON livestock_trades
+            WHEN EXISTS (
+                SELECT 1 FROM livestock_trades
+                WHERE request_id = NEW.request_id
+                   OR event_id = NEW.event_id
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'Duplicate financial transaction');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_trade_update
+            BEFORE UPDATE ON livestock_trades
+            BEGIN
+                SELECT RAISE(ABORT, 'Financial records are immutable');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_trade_delete
+            BEFORE DELETE ON livestock_trades
+            BEGIN
+                SELECT RAISE(ABORT, 'Financial records cannot be deleted');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_financial_event_update
+            BEFORE UPDATE ON livestock_events
+            WHEN EXISTS (
+                SELECT 1 FROM livestock_trades
+                WHERE event_id = OLD.id
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'Financial event is immutable');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_financial_event_delete
+            BEFORE DELETE ON livestock_events
+            WHEN EXISTS (
+                SELECT 1 FROM livestock_trades
+                WHERE event_id = OLD.id
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'Financial event cannot be deleted');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_financial_event_replace
+            BEFORE INSERT ON livestock_events
+            WHEN EXISTS (
+                SELECT 1 FROM livestock_trades
+                WHERE event_id = NEW.id
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'Financial event cannot be replaced');
+            END
+        """.trimIndent())
+    }
+
+    private fun createContactTables(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE farm_contacts (
+                id TEXT PRIMARY KEY NOT NULL,
+                farm_id TEXT NOT NULL,
+                role TEXT NOT NULL
+                    CHECK(role IN ('customer','supplier')),
+                name TEXT NOT NULL
+                    CHECK(length(trim(name)) BETWEEN 1 AND 100),
+                phone TEXT NOT NULL DEFAULT ''
+                    CHECK(length(phone) <= 30),
+                location TEXT NOT NULL DEFAULT ''
+                    CHECK(length(location) <= 150),
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY(farm_id)
+                    REFERENCES farms(id)
+                    ON DELETE RESTRICT
+            )
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE INDEX farm_contacts_lookup
+            ON farm_contacts(farm_id,role,name)
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TABLE trade_contacts (
+                event_id TEXT PRIMARY KEY NOT NULL,
+                contact_id TEXT NOT NULL,
+                FOREIGN KEY(event_id)
+                    REFERENCES livestock_trades(event_id)
+                    ON DELETE RESTRICT,
+                FOREIGN KEY(contact_id)
+                    REFERENCES farm_contacts(id)
+                    ON DELETE RESTRICT
+            )
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE INDEX trade_contacts_lookup
+            ON trade_contacts(contact_id)
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER validate_trade_contact
+            BEFORE INSERT ON trade_contacts
+            BEGIN
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1
+                    FROM livestock_events e
+                    JOIN livestock l
+                        ON l.id = e.livestock_id
+                    JOIN farm_contacts c
+                        ON c.farm_id = l.farm_id
+                    WHERE e.id = NEW.event_id
+                    AND c.id = NEW.contact_id
+                    AND (
+                        (e.event_type = 'sale'
+                            AND c.role = 'customer')
+                        OR
+                        (e.event_type = 'purchase'
+                            AND c.role = 'supplier')
+                    )
+                )
+                THEN RAISE(ABORT, 'Invalid trade contact')
+                END;
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER prevent_trade_contact_replacement
+            BEFORE INSERT ON trade_contacts
+            WHEN EXISTS (
+                SELECT 1 FROM trade_contacts
+                WHERE event_id = NEW.event_id
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'Trade already assigned');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_trade_contact_update
+            BEFORE UPDATE ON trade_contacts
+            BEGIN
+                SELECT RAISE(ABORT, 'Trade contact is immutable');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_trade_contact_delete
+            BEFORE DELETE ON trade_contacts
+            BEGIN
+                SELECT RAISE(ABORT, 'Trade contact cannot be deleted');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER protect_contact_identity
+            BEFORE UPDATE OF id,farm_id,role ON farm_contacts
+            BEGIN
+                SELECT RAISE(ABORT, 'Contact identity cannot change');
+            END
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TRIGGER prevent_contact_replacement
+            BEFORE INSERT ON farm_contacts
+            WHEN EXISTS (
+                SELECT 1 FROM farm_contacts
+                WHERE id = NEW.id
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'Contact already exists');
+            END
+        """.trimIndent())
+    }
+
+    fun createContact(
+        role: String,
+        name: String,
+        phone: String = "",
+        location: String = ""
+    ): String {
+        val cleanName = name.trim()
+        val cleanPhone = phone.trim()
+        val cleanLocation = location.trim()
+
+        require(role == "customer" || role == "supplier") {
+            "Select customer or supplier."
+        }
+
+        require(cleanName.length in 1..100) {
+            "Enter a valid name."
+        }
+
+        require(cleanPhone.length <= 30) {
+            "Telephone number is too long."
+        }
+
+        require(
+            cleanPhone.isEmpty() ||
+                (
+                    cleanPhone.all {
+                        it in '0'..'9' || it in "+- ()"
+                    } &&
+                    cleanPhone.count { it in '0'..'9' } in 7..15
+                )
+        ) {
+            "Enter a valid telephone number."
+        }
+
+        require(cleanLocation.length <= 150) {
+            "Location is too long."
+        }
+
+        val db = writableDatabase
+        val id = UUID.randomUUID().toString()
+
+        db.beginTransaction()
+
+        try {
+            val farmId = requireNotNull(farm(db)) {
+                "Create a farm first."
+            }.first
+
+            db.insertOrThrow(
+                "farm_contacts",
+                null,
+                ContentValues().apply {
+                    put("id", id)
+                    put("farm_id", farmId)
+                    put("role", role)
+                    put("name", cleanName)
+                    put("phone", cleanPhone)
+                    put("location", cleanLocation)
+                    put("created_at", System.currentTimeMillis())
+                }
+            )
+
+            db.setTransactionSuccessful()
+            return id
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun contacts(): List<FarmContact> {
+        val db = readableDatabase
+        val farmId = farm(db)?.first ?: return emptyList()
+
+        return db.rawQuery(
+            """
+            SELECT id,role,name,phone,location
+            FROM farm_contacts
+            WHERE farm_id = ?
+            ORDER BY name COLLATE NOCASE,id
+            """.trimIndent(),
+            arrayOf(farmId)
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        FarmContact(
+                            id = cursor.getString(0),
+                            role = cursor.getString(1),
+                            name = cursor.getString(2),
+                            phone = cursor.getString(3),
+                            location = cursor.getString(4)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun linkedContactId(
+        db: SQLiteDatabase,
+        eventId: String
+    ): String? =
+        db.rawQuery(
+            "SELECT contact_id FROM trade_contacts WHERE event_id = ?",
+            arrayOf(eventId)
+        ).use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+
+    fun contactTradeLinks(): Map<String, String> {
+        val db = readableDatabase
+        val farmId = farm(db)?.first ?: return emptyMap()
+
+        return db.rawQuery(
+            """
+            SELECT tc.event_id,tc.contact_id
+            FROM trade_contacts tc
+            JOIN farm_contacts c ON c.id = tc.contact_id
+            JOIN livestock_events e ON e.id = tc.event_id
+            JOIN livestock l ON l.id = e.livestock_id
+            WHERE c.farm_id = ? AND l.farm_id = ?
+            """.trimIndent(),
+            arrayOf(farmId, farmId)
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    put(cursor.getString(0),cursor.getString(1))
+                }
+            }
+        }
+    }
+
+    fun contactTransactions(
+        contactId: String
+    ): List<LivestockTrade> {
+        val links = contactTradeLinks()
+
+        return financialTransactions().filter {
+            links[it.eventId] == contactId
+        }
+    }
+
+    fun contactOutstanding(contactId: String): Long =
+        contactTransactions(contactId).fold(0L) { total, trade ->
+            Math.addExact(total, trade.outstandingUgx)
+        }
+
+    private fun createFarmSelection(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE farm_selection (
+                slot INTEGER PRIMARY KEY CHECK(slot = 1),
+                farm_id TEXT NOT NULL
+                    REFERENCES farms(id) ON DELETE RESTRICT
+            )
+        """.trimIndent())
+
+        db.execSQL("""
+            INSERT INTO farm_selection(slot,farm_id)
+            SELECT 1,id FROM farms
+            ORDER BY rowid LIMIT 1
+        """.trimIndent())
+    }
+
     private fun farm(db: SQLiteDatabase): Pair<String,String>? =
         db.rawQuery(
-            "SELECT id,name FROM farms LIMIT 1",
+            """
+            SELECT f.id,f.name
+            FROM farms f
+            JOIN farm_selection s ON s.farm_id = f.id
+            WHERE s.slot = 1
+            """.trimIndent(),
             null
-        ).use { cursor ->
-            if (cursor.moveToFirst()) {
-                cursor.getString(0) to cursor.getString(1)
+        ).use {
+            if (it.moveToFirst()) {
+                it.getString(0) to it.getString(1)
             } else null
         }
 
     fun farmName(): String? =
         farm(readableDatabase)?.second
 
-    fun createFarm(name: String) {
+    fun activeFarmId(): String? =
+        farm(readableDatabase)?.first
+
+    fun availableFarms(): List<ManagedFarm> =
+        readableDatabase.rawQuery(
+            """
+            SELECT f.id,f.name,
+                   CASE WHEN f.id = s.farm_id THEN 1 ELSE 0 END,
+                   COUNT(l.id),
+                   COALESCE(SUM(l.remaining_quantity),0)
+            FROM farms f
+            LEFT JOIN farm_selection s ON s.slot = 1
+            LEFT JOIN livestock l ON l.farm_id = f.id
+            GROUP BY f.id,f.name,s.farm_id
+            ORDER BY f.name COLLATE NOCASE,f.id
+            """.trimIndent(),
+            null
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        ManagedFarm(
+                            cursor.getString(0),
+                            cursor.getString(1),
+                            cursor.getInt(2) == 1,
+                            cursor.getLong(3),
+                            cursor.getLong(4)
+                        )
+                    )
+                }
+            }
+        }
+
+    private fun validFarmName(
+        db: SQLiteDatabase,
+        name: String,
+        excludedId: String? = null
+    ): String {
         val clean = name.trim()
 
         require(clean.length in 1..100) {
             "Enter a valid farm name."
         }
 
+        db.rawQuery(
+            "SELECT id,name FROM farms",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                if (cursor.getString(0) != excludedId) {
+                    require(
+                        !cursor.getString(1).trim()
+                            .equals(clean, ignoreCase = true)
+                    ) {
+                        "A farm with this name already exists."
+                    }
+                }
+            }
+        }
+
+        return clean
+    }
+
+    private fun selectFarm(
+        db: SQLiteDatabase,
+        farmId: String
+    ) {
+        db.rawQuery(
+            "SELECT id FROM farms WHERE id = ?",
+            arrayOf(farmId)
+        ).use {
+            require(it.moveToFirst()) {
+                "Farm does not exist."
+            }
+        }
+
+        db.execSQL(
+            """
+            INSERT OR REPLACE INTO farm_selection(slot,farm_id)
+            VALUES(1,?)
+            """.trimIndent(),
+            arrayOf<Any>(farmId)
+        )
+    }
+
+    fun createFarm(name: String) {
         val db = writableDatabase
         db.beginTransaction()
 
         try {
-            require(farm(db) == null) {
-                "A local farm already exists."
-            }
+            val clean = validFarmName(db, name)
+            val id = UUID.randomUUID().toString()
 
             db.insertOrThrow(
-                "farms", null,
+                "farms",
+                null,
                 ContentValues().apply {
-                    put("id", UUID.randomUUID().toString())
+                    put("id", id)
                     put("name", clean)
                 }
             )
+
+            selectFarm(db, id)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun switchFarm(farmId: String) {
+        val db = writableDatabase
+        db.beginTransaction()
+
+        try {
+            selectFarm(db, farmId)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun renameFarm(
+        farmId: String,
+        name: String
+    ) {
+        val db = writableDatabase
+        db.beginTransaction()
+
+        try {
+            val clean = validFarmName(db, name, farmId)
+
+            val count = db.update(
+                "farms",
+                ContentValues().apply {
+                    put("name", clean)
+                },
+                "id = ?",
+                arrayOf(farmId)
+            )
+
+            require(count == 1) {
+                "Farm does not exist."
+            }
 
             db.setTransactionSuccessful()
         } finally {
@@ -372,6 +917,24 @@ internal class LivestockDatabase(context: Context) :
         eventAt: Long = System.currentTimeMillis(),
         reason: String = "",
         notes: String = ""
+    ): Int = recordMovementInternal(
+        livestockId = livestockId,
+        eventType = eventType,
+        quantity = quantity,
+        eventAt = eventAt,
+        reason = reason,
+        notes = notes,
+        eventId = UUID.randomUUID().toString()
+    )
+
+    private fun recordMovementInternal(
+        livestockId: String,
+        eventType: String,
+        quantity: Int,
+        eventAt: Long,
+        reason: String,
+        notes: String,
+        eventId: String
     ): Int {
         require(quantity in 1..1000000) {
             "Enter a valid positive quantity."
@@ -503,7 +1066,7 @@ internal class LivestockDatabase(context: Context) :
                 "livestock_events",
                 null,
                 ContentValues().apply {
-                    put("id", UUID.randomUUID().toString())
+                    put("id", eventId)
                     put("livestock_id", livestockId)
                     put("event_type", eventType)
                     put("quantity", quantity)
@@ -522,6 +1085,208 @@ internal class LivestockDatabase(context: Context) :
             db.endTransaction()
         }
     }
+
+    fun recordTrade(
+        requestId: String,
+        livestockId: String,
+        type: String,
+        quantity: Int,
+        unitPriceUgx: Long,
+        paidUgx: Long,
+        contactId: String? = null
+    ): LivestockTrade {
+        val key = requestId.trim()
+
+        require(key.length in 1..100) {
+            "A valid transaction identifier is required."
+        }
+
+        require(type == "sale" || type == "purchase") {
+            "Select sale or purchase."
+        }
+
+        require(livestockId.isNotBlank()) {
+            "Select livestock."
+        }
+
+        LivestockMoney.validatePayment(
+            quantity,
+            unitPriceUgx,
+            paidUgx
+        )
+
+        val db = writableDatabase
+
+        db.beginTransaction()
+
+        try {
+            val farmId = requireNotNull(farm(db)) {
+                "Create a farm first."
+            }.first
+
+            val existing = readTrades(
+                db,
+                farmId,
+                key
+            ).singleOrNull()
+
+            if (existing != null) {
+                require(
+                    existing.livestockId == livestockId &&
+                    existing.type == type &&
+                    existing.quantity == quantity &&
+                    existing.unitPriceUgx == unitPriceUgx &&
+                    existing.paidUgx == paidUgx &&
+                    linkedContactId(db, existing.eventId) == contactId
+                ) {
+                    "Transaction identifier was already used differently."
+                }
+
+                db.setTransactionSuccessful()
+                return existing
+            }
+
+            val eventId = UUID.randomUUID().toString()
+
+            recordMovementInternal(
+                livestockId = livestockId,
+                eventType = type,
+                quantity = quantity,
+                eventAt = System.currentTimeMillis(),
+                reason = "",
+                notes = "",
+                eventId = eventId
+            )
+
+            db.insertOrThrow(
+                "livestock_trades",
+                null,
+                ContentValues().apply {
+                    put("request_id", key)
+                    put("event_id", eventId)
+                    put("unit_ugx", unitPriceUgx)
+                    put("paid_ugx", paidUgx)
+                }
+            )
+
+            if (contactId != null) {
+                val requiredRole = if (type == "sale") {
+                    "customer"
+                } else {
+                    "supplier"
+                }
+
+                db.rawQuery(
+                    """
+                    SELECT id FROM farm_contacts
+                    WHERE id = ? AND farm_id = ? AND role = ?
+                    """.trimIndent(),
+                    arrayOf(contactId, farmId, requiredRole)
+                ).use {
+                    require(it.moveToFirst()) {
+                        "Contact does not belong to this farm or transaction type."
+                    }
+                }
+
+                db.insertOrThrow(
+                    "trade_contacts",
+                    null,
+                    ContentValues().apply {
+                        put("event_id", eventId)
+                        put("contact_id", contactId)
+                    }
+                )
+            }
+
+            val result = readTrades(
+                db,
+                farmId,
+                key
+            ).single()
+
+            check(result.eventId == eventId)
+
+            db.setTransactionSuccessful()
+
+            return result
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun readTrades(
+        db: SQLiteDatabase,
+        farmId: String,
+        requestId: String?
+    ): List<LivestockTrade> {
+        val selection = if (requestId == null) {
+            "WHERE l.farm_id = ?"
+        } else {
+            "WHERE l.farm_id = ? AND t.request_id = ?"
+        }
+
+        val arguments = if (requestId == null) {
+            arrayOf(farmId)
+        } else {
+            arrayOf(farmId, requestId)
+        }
+
+        return db.rawQuery(
+            """
+            SELECT
+                t.request_id,
+                t.event_id,
+                l.id,
+                l.code,
+                l.species,
+                e.event_type,
+                e.quantity,
+                t.unit_ugx,
+                t.paid_ugx,
+                e.event_at
+            FROM livestock_trades t
+            JOIN livestock_events e
+                ON e.id = t.event_id
+            JOIN livestock l
+                ON l.id = e.livestock_id
+            $selection
+            ORDER BY e.event_at DESC,
+                     e.created_at DESC,
+                     t.request_id DESC
+            """.trimIndent(),
+            arguments
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        LivestockTrade(
+                            requestId = cursor.getString(0),
+                            eventId = cursor.getString(1),
+                            livestockId = cursor.getString(2),
+                            livestockCode = cursor.getString(3),
+                            species = cursor.getString(4),
+                            type = cursor.getString(5),
+                            quantity = cursor.getInt(6),
+                            unitPriceUgx = cursor.getLong(7),
+                            paidUgx = cursor.getLong(8),
+                            eventAt = cursor.getLong(9)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun financialTransactions(): List<LivestockTrade> {
+        val db = readableDatabase
+
+        val farmId = farm(db)?.first ?: return emptyList()
+
+        return readTrades(db, farmId, null)
+    }
+
+    fun financialSummary(): LivestockFinanceSummary =
+        LivestockMoney.summarize(financialTransactions())
 
     fun populationHistory(
         livestockId: String

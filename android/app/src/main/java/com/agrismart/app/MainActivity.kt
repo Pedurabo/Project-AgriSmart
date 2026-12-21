@@ -363,7 +363,11 @@ private fun Dashboard(
         mutableStateOf<FarmSummary?>(null)
     }
 
-    LaunchedEffect(Unit) {
+    var farmRefresh by remember {
+        mutableStateOf(0)
+    }
+
+    LaunchedEffect(farmRefresh) {
         try {
             summary = withContext(Dispatchers.IO) {
                 LivestockDatabase(context).use { it.summary() }
@@ -393,6 +397,13 @@ private fun Dashboard(
                 Text(
                     "Manage your farm in one place.",
                     color = Muted
+                )
+
+                FarmManagementButton(
+                    onChanged = {
+                        summary = null
+                        farmRefresh++
+                    }
                 )
             }
         }
@@ -691,7 +702,7 @@ private fun ModuleScreen(
 
     val description = when (name) {
         "About AgriSmart" ->
-            "AgriSmart 0.3.0 - Offline livestock management."
+            "AgriSmart 0.4.0-dev2 - Multi-farm and financial management."
 
         "Farm settings" ->
             "Farm connection and authentication are not configured yet."
