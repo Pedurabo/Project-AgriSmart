@@ -1,0 +1,5 @@
+# AGRI-04B1 — Feed mixing and cost conservation (V005)
+
+Immutable named recipes record integer gram quantities, not prescribed rations. A batch has a unique farm-scoped code, a positive integer recipe multiplier, actual output grams and explicitly calculated mass loss. Inputs must have eligible recorded stock; output cannot exceed input mass. All consumed FIFO cost is carried into usable output, including process loss. This is a cost-accounting convention, not an animal feeding recommendation.
+
+One BEGIN IMMEDIATE transaction records ingredient mix issues, allocation detail, output lot with source mix, batch and input provenance. Ordinary issue/receipt APIs cannot create mix entries without batch provenance. V005 upgrades populated V004 stock and allocations without toggling foreign keys. Prior feeding/waste remains available. Recipe editing, controlled correction/supplier returns and authenticated API routes require further acceptance. No live database or service is modified by development tests.

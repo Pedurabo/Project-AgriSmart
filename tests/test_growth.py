@@ -282,7 +282,7 @@ class GrowthTests(unittest.TestCase):
 
                 self.assertEqual(
                     migrated.execute("PRAGMA user_version").fetchone()[0],
-                    3,
+                    6,
                 )
 
                 self.assertEqual(

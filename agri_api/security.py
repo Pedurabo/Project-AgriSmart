@@ -12,6 +12,8 @@ from uuid import UUID
 from fastapi import HTTPException, Request
 
 from agri_api.main import create_app
+from agri_api.feed_routes import FEED_READ_ROUTES, FEED_WRITE_ROUTES
+from agri_api.feed_analytics_routes import ANALYTICS_READ_ROUTES
 
 
 ROLES = ("owner", "worker", "viewer", "maintainer")
@@ -44,6 +46,11 @@ WRITE_ROUTES = {
     "/api/v1/farms/{farm_id}/livestock",
     "/api/v1/farms/{farm_id}/livestock/{livestock_id}/exit",
 }
+
+
+READ_ROUTES.update(FEED_READ_ROUTES)
+READ_ROUTES.update(ANALYTICS_READ_ROUTES)
+WRITE_ROUTES.update(FEED_WRITE_ROUTES)
 
 
 def digest(token):
