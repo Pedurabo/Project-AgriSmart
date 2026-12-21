@@ -1,5 +1,45 @@
 # Project AgriSmart
 
+<!-- AGRI-05H-STATUS-START -->
+
+## Current engineering status
+
+| Component | Status |
+| --- | --- |
+| Feed management backend | Accepted and published |
+| Animal health backend | Accepted locally |
+| Medication inventory | Accepted locally |
+| Treatment administration | Accepted locally |
+| Preventive care | Accepted locally |
+| Health reminders | Accepted locally |
+| Veterinary HTTP operations | 32 |
+| Database schema | V010 |
+| Regression acceptance | 433/433 passed |
+| AGRI-05 Git publication | Pending verification |
+
+The veterinary backend supports authenticated,
+farm-scoped records and descriptive reporting.
+
+The project retains its local-first architecture.
+
+Android delivery, production deployment and automatic
+notification delivery remain separate milestones.
+
+### Engineering documentation
+
+- [AGRI-04 completion](docs/AGRI-04-COMPLETION.md)
+- [AGRI-05 completion](docs/AGRI-05-COMPLETION.md)
+- [Veterinary acceptance](docs/VETERINARY-INTEGRATED-ACCEPTANCE.md)
+- [Master development roadmap](docs/MASTER-DEVELOPMENT-ROADMAP.md)
+- [Long-term vision board](docs/LONG-TERM-VISION-BOARD.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Security contract](docs/SECURITY-CONTRACT.md)
+
+Earlier project planning references are retained for context.
+
+<!-- AGRI-05H-STATUS-END -->
+
+
 Local-first agricultural intelligence, livestock management and digital commerce for smallholder farmers, beginning in Uganda.
 
 ## Mission
@@ -8,9 +48,11 @@ Protect productive farm assets, improve animal welfare, reduce avoidable losses,
 
 ## Status — development, not production
 
-- Verified published implementation: AGRI-03E, database V003, 106/106 automated tests reported by the owner.
+- Verified published implementation: AGRI-04E2-R2, database V006, 211/211 automated tests reported by the owner.
 - Livestock, reproduction, offspring lifecycle and descriptive analytics backends implemented.
-- AGRI-04A feed inventory V004: 122 tests passed in isolated development review; local Windows acceptance and publication remain pending.
+- Feed inventory, FIFO costing, production, corrections, forecasting and 19 secure feed API operations implemented and published.
+- Outstanding feed extensions remain tracked in the master roadmap.
+- Next major subsystem: AGRI-05 animal health and veterinary management.
 - Android, PostgreSQL, marketplace, offline intelligence, IoT, surveillance and live NEXUS/Jarvis integration are planned, not deployed.
 
 ## Product scope

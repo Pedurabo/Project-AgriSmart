@@ -5,9 +5,13 @@ from agri_core.growth_schema import MIGRATION_V003
 from agri_core.feed_schema import MIGRATION_V004
 from agri_core.recipe_schema import MIGRATION_V005
 from agri_core.adjustment_schema import MIGRATION_V006
+from agri_core.health_schema import MIGRATION_V007
+from agri_core.medicine_schema import MIGRATION_V008
+from agri_core.treatment_schema import MIGRATION_V009
+from agri_core.preventive_schema import MIGRATION_V010
 
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 10
 
 STATEMENTS = [
 
@@ -140,6 +144,30 @@ def open_database(path=":memory:"):
                 db.execute(statement)
             db.execute("PRAGMA user_version = 6")
             version = 6
+
+        if version == 6:
+            for statement in MIGRATION_V007:
+                db.execute(statement)
+            db.execute("PRAGMA user_version = 7")
+            version = 7
+
+        if version == 7:
+            for statement in MIGRATION_V008:
+                db.execute(statement)
+            db.execute("PRAGMA user_version = 8")
+            version = 8
+
+        if version == 8:
+            for statement in MIGRATION_V009:
+                db.execute(statement)
+            db.execute("PRAGMA user_version = 9")
+            version = 9
+
+        if version == 9:
+            for statement in MIGRATION_V010:
+                db.execute(statement)
+            db.execute("PRAGMA user_version = 10")
+            version = 10
 
         if version != SCHEMA_VERSION:
             raise RuntimeError("Unsupported schema version")

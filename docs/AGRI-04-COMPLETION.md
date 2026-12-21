@@ -14,7 +14,7 @@ Database schema: V006
 | AGRI-04D1 - Analytics and stock forecasting | Passed |
 | AGRI-04D2-R2 - Secure analytics HTTP API | Passed |
 | AGRI-04E1 - Integrated lifecycle acceptance | Passed |
-| AGRI-04E2 - Publication | Subject to remote commit verification |
+| AGRI-04E2-R2 - Publication | Verified; local and remote commits matched |
 
 ## Verified capabilities
 
@@ -112,3 +112,23 @@ GitHub publication records the accepted source code.
 It does not by itself constitute production deployment.
 
 No paid software dependencies were introduced.
+
+## Publication evidence
+
+- Accepted implementation commit: 3daea28c4c86a69bc29420d55fcdf444c37c63d5.
+- Branch: main.
+- Local and remote hashes matched.
+- Working tree clean at publication.
+- Existing accepted commit reused after credential recovery.
+- No force push or repeated tests.
+
+## Outstanding roadmap extensions
+
+The accepted feed backend does not establish livestock-group
+or individual-animal feed costing, consumption/growth
+correlation, supplier price comparison or farmer-facing
+kilogram/bag conversions.
+
+These requirements remain tracked in the master roadmap.
+Explicit spoilage workflows and farmer-facing notifications
+also remain subject to their applicable acceptance criteria.

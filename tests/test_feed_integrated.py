@@ -480,7 +480,7 @@ class FeedIntegratedTests(unittest.TestCase):
             self.db.execute(
                 "PRAGMA user_version"
             ).fetchone()[0],
-            6,
+            10,
         )
 
         self.assertEqual(

@@ -1,6 +1,46 @@
 # AgriSmart — Long-Term Vision Board
 
-**Revision 1.1 · 21 December 2026 · Public living milestone board**
+<!-- AGRI-05H-STATUS-START -->
+
+## Delivered foundation - Animal health management
+
+AGRI-05 establishes the accepted local backend foundation
+for veterinary records and preventive care.
+
+The foundation includes medicine inventory, treatment
+administration, veterinary expenditure records,
+preventive schedules and descriptive reminders.
+
+Acceptance evidence includes 433/433 regression tests
+and 32 authenticated veterinary HTTP operations.
+
+This foundation supports the long-term objective of
+accessible farm management for family farms and
+authorized farm workers.
+
+### Retained development objectives
+
+- Offline-first Android veterinary record entry.
+- Simple preventive care dashboards for farmers.
+- Local notifications and reminder delivery.
+- Integration with farm financial reporting.
+- Historical livestock health reporting.
+- Controlled device synchronization.
+- Veterinary professional collaboration.
+- Privacy-preserving management integration.
+
+The current backend provides descriptive record keeping.
+Automated diagnosis, prescriptions and food safety
+clearance remain outside its accepted capabilities.
+
+The objectives below retain their original long-term scope.
+
+See [AGRI-05 completion](AGRI-05-COMPLETION.md).
+
+<!-- AGRI-05H-STATUS-END -->
+
+
+**Revision 1.2 · 21 December 2026 · Public living milestone board**
 
 > Build the digital foundation of a family agricultural enterprise: protect the farm, improve animal welfare and operational decisions, understand real profitability, expand responsibly, and build a lasting business that can support future generations.
 
@@ -14,11 +54,12 @@ A reliable, affordable, easy-to-use farm platform providing useful information t
 |---|---|
 | Project foundation | Complete |
 | Livestock backend | Complete |
+| Accepted feed management backend | Complete; extensions remain tracked |
 | Breeding, offspring lifecycle and descriptive analytics backend | Complete |
-| Automated tests | 106/106 |
-| Published commit | a513a04c52b1eae77ca9eadd5b23e70df1f6b57f |
-| Database schema | V003 |
-| Next milestone | AGRI-ARCH-02 documentation acceptance; then AGRI-04A local V004 acceptance (122-test target) |
+| Automated tests | 211/211 |
+| Published commit | 3daea28c4c86a69bc29420d55fcdf444c37c63d5 |
+| Database schema | V006 |
+| Next milestone | AGRI-05 animal health and veterinary management |
 | Android app, marketplace, Jarvis integration and production | Not yet complete |
 | Funding principle | Minimum cost; defer paid development until affordable and approved |
 
@@ -41,9 +82,12 @@ Measure: confirmed headcount, mortality and loss records, record completeness, m
 
 **Outcome:** Know where the money and feed go.
 
-- [ ] Feed inventory and supplier register; gram/kilogram/bag conversions (AGRI-04)
-- [ ] Purchase costs, FIFO consumption, stock value and low-stock reminders (AGRI-04)
-- [ ] Feed mixing/ingredient batches, wastage, spoilage and adjustments (AGRI-04)
+- [x] Feed inventory and supplier registry backend (AGRI-04)
+- [ ] Farmer-facing gram/kilogram/bag conversions (AGRI-04/07)
+- [x] Purchase costs, FIFO consumption, stock value and low-stock detection backend (AGRI-04)
+- [ ] Farmer-facing low-stock notifications (AGRI-07)
+- [x] Feed mixing, ingredient batches, wastage and inventory corrections backend (AGRI-04)
+- [ ] Explicit spoilage workflow where not covered by waste recording (AGRI-04 extension)
 - [ ] Accurate feed costs by livestock group and date (AGRI-04)
 - [ ] Feed-cost and growth trends, with limitations (AGRI-04/12)
 - [ ] Fodder plot records, elephant grass planting/weeding, harvest and yield (AGRI-09)
@@ -157,8 +201,14 @@ Electricity, data, maintenance and hardware replacement are real costs. Reassess
 | AGRI-03C | 21 Dec 2026 | 86/86, AGRI-03C-20261221-004849 | Verified |
 | AGRI-03D | 21 Dec 2026 | 106/106, AGRI-03D-20261221-005148 | Verified |
 | AGRI-03E | 21 Dec 2026 | Commit a513a04c52b1eae77ca9eadd5b23e70df1f6b57f, matched local/remote, clean tree | Published |
-| AGRI-ARCH-02 | Pending local review | ADR-002 and documentation changes; no runtime implementation | Next |
-| AGRI-04A | Pending local acceptance | Isolated development 122-test result; local V004 not yet verified | After architecture review |
+| AGRI-ARCH-02 | 21 Dec 2026 | Documentation published in 7a581e9; runtime pending | Published |
+| AGRI-04A/B | 21 Dec 2026 | Inventory, production and corrections; 144 cumulative tests | Verified |
+| AGRI-04C-R2 | 21 Dec 2026 | 159/159 | Verified |
+| AGRI-04D1 | 21 Dec 2026 | 179/179 | Verified |
+| AGRI-04D2-R2 | 21 Dec 2026 | 199/199 | Verified |
+| AGRI-04E1 | 21 Dec 2026 | 211/211; schema V006 | Verified |
+| AGRI-04E2-R2 | 21 Dec 2026 | Commit 3daea28c4c86a69bc29420d55fcdf444c37c63d5; local/remote match | Published |
+| AGRI-05 | Pending | Animal health and veterinary management | Next |
 
 ### Update procedure
 

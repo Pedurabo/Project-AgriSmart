@@ -49,7 +49,7 @@ class RegistryTests(unittest.TestCase):
             self.db.execute(
                 "PRAGMA user_version"
             ).fetchone()[0],
-            6
+            10
         )
 
     def test_uuid_identifiers(self):

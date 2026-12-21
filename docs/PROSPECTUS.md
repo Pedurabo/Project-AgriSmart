@@ -1,5 +1,35 @@
 # AgriSmart — Concept prospectus and commercial planning record
 
+<!-- AGRI-05H-STATUS-START -->
+
+## Verified veterinary backend capabilities
+
+Project-AgriSmart has completed local backend acceptance
+for its animal health and veterinary management subsystem.
+
+The implementation supports animal health records,
+veterinary visit expenditure, medication inventory,
+treatment administration, preventive care schedules
+and descriptive reminder reports.
+
+Engineering acceptance includes 433/433 regression
+tests and 32 authenticated veterinary HTTP operations.
+
+The implementation follows the project's local-first
+architecture and farm access controls.
+
+The accepted scope does not establish commercial deployment,
+clinical certification, automated diagnosis, prescription
+services or food safety clearance.
+
+Mobile delivery, deployment validation and operational
+support remain separate development activities.
+
+See [AGRI-05 completion](AGRI-05-COMPLETION.md).
+
+<!-- AGRI-05H-STATUS-END -->
+
+
 **21 December 2026 | Revision 0.1 | Public concept draft — not an offering document.**
 
 ## Executive summary
@@ -16,7 +46,7 @@ Architecture: Kotlin/Compose + Room/SQLite primary local operational storage; Fa
 
 ## Status and execution
 
-AGRI-03E V003 backend, 106/106 tests reported verified/published; published implementation commit a513a04c52b1eae77ca9eadd5b23e70df1f6b57f. AGRI-04A V004 122/122 tests in isolated development review only; local acceptance and publication pending. The roadmap and architecture decision describe planned work, not completed production functionality. No commercial deployment, customers, revenue, valuation, hardware activation or live integration has been established through this document.
+AGRI-04E2-R2 V006 backend, 211/211 tests reported verified; implementation commit 3daea28c4c86a69bc29420d55fcdf444c37c63d5 published with matching local and remote hashes. Feed inventory, production, corrections, analytics and secure APIs are accepted at development level. Outstanding feed extensions remain tracked. AGRI-05 animal health is next. No commercial deployment, customers, revenue, valuation, hardware activation or live integration has been established through this document.
 
 Development: backend and animal-health/accounting completion; accessible native app and offline sync/recovery; verified local intelligence; commerce; shared NEXUS/Jarvis contracts; real farmer pilot; approved deployment and measured scaling. Existing resources and open-source software first, with incremental paid expenditure only when funded and approved. Electricity, connectivity, support, security maintenance, storage and equipment replacement are real costs.
 

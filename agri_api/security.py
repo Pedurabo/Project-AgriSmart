@@ -14,6 +14,8 @@ from fastapi import HTTPException, Request
 from agri_api.main import create_app
 from agri_api.feed_routes import FEED_READ_ROUTES, FEED_WRITE_ROUTES
 from agri_api.feed_analytics_routes import ANALYTICS_READ_ROUTES
+from agri_api.health_routes import HEALTH_READ_ROUTES, HEALTH_WRITE_ROUTES
+from agri_api.medicine_routes import MEDICINE_READ_ROUTES, MEDICINE_WRITE_ROUTES
 
 
 ROLES = ("owner", "worker", "viewer", "maintainer")
@@ -51,6 +53,16 @@ WRITE_ROUTES = {
 READ_ROUTES.update(FEED_READ_ROUTES)
 READ_ROUTES.update(ANALYTICS_READ_ROUTES)
 WRITE_ROUTES.update(FEED_WRITE_ROUTES)
+READ_ROUTES.update(HEALTH_READ_ROUTES)
+WRITE_ROUTES.update(HEALTH_WRITE_ROUTES)
+READ_ROUTES.update(MEDICINE_READ_ROUTES)
+WRITE_ROUTES.update(MEDICINE_WRITE_ROUTES)
+from agri_api.preventive_routes import (
+    PREVENTIVE_READ_ROUTES,
+    PREVENTIVE_WRITE_ROUTES,
+)
+READ_ROUTES.update(PREVENTIVE_READ_ROUTES)
+WRITE_ROUTES.update(PREVENTIVE_WRITE_ROUTES)
 
 
 def digest(token):

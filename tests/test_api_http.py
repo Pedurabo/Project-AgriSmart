@@ -145,7 +145,7 @@ class LiveHttpTests(unittest.TestCase):
         status, data = self.request("/health")
 
         self.assertEqual(status, 200)
-        self.assertEqual(data["schema_version"], 6)
+        self.assertEqual(data["schema_version"], 10)
 
     def test_registration_and_listing(self):
 

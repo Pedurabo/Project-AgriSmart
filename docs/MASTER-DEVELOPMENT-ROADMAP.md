@@ -1,8 +1,48 @@
 # AgriSmart — Master Development Roadmap
 
+<!-- AGRI-05H-STATUS-START -->
+
+## Current delivery status - AGRI-05
+
+**Animal health and veterinary management backend accepted.**
+
+The accepted implementation contains 32 authenticated
+veterinary HTTP operations and uses database schema V010.
+
+The full regression suite passed 433/433 tests,
+including seven integrated veterinary acceptance scenarios.
+
+| Capability | Current status |
+| --- | --- |
+| Animal health records | Backend accepted |
+| Medication inventory | Backend accepted |
+| Treatment administration | Backend accepted |
+| Preventive care scheduling | Backend accepted |
+| Descriptive health reminders | Backend accepted |
+| Veterinary HTTP access | Backend accepted |
+| Integrated veterinary acceptance | Passed |
+| Git publication | Pending verification |
+| Production deployment | Pending |
+| Android veterinary workflows | Future implementation |
+
+The AGRI-04 feed management backend remains accepted
+and published.
+
+Existing roadmap priorities and future development
+commitments remain in effect.
+
+Earlier AGRI-05 planning references below describe the
+original plan. This delivery record provides the current
+implementation status.
+
+See [AGRI-05 completion](AGRI-05-COMPLETION.md).
+
+<!-- AGRI-05H-STATUS-END -->
+
+
 **Project:** AgriSmart, for smallholder farming in Uganda
 **Last verified checkpoint:** 21 December 2026, Africa/Kampala
-**Document status:** Living public engineering plan, revision 1.1
+**Document status:** Living public engineering plan, revision 1.2
 **Repository:** https://github.com/Pedurabo/Project-AgriSmart
 
 > Mission: Build a reliable, accessible, progressively self-sustaining farm enterprise platform that helps the family protect assets, improve productivity, understand profitability and pursue lasting prosperity. Technology supports decisions; it cannot guarantee wealth.
@@ -11,20 +51,20 @@
 
 | Field | Current verified state |
 |---|---|
-| Published milestone | AGRI-03E: integrated livestock, breeding and lifecycle backend |
+| Published milestone | AGRI-04E2-R2: accepted feed management backend |
 | Branch | main |
-| Published commit | a513a04c52b1eae77ca9eadd5b23e70df1f6b57f |
+| Published commit | 3daea28c4c86a69bc29420d55fcdf444c37c63d5 |
 | Local / remote match | Yes, verified by owner execution report |
-| Database schema | V003 |
-| Tests | 106/106 passed |
-| Publication | 22 files; working tree clean at checkpoint |
+| Database schema | V006 |
+| Tests | 211/211 passed |
+| Publication | Local and remote commits matched; clean working tree at checkpoint |
 | Production | Not activated |
-| Next action | Run the supplied AGRI-04A feed inventory implementation; V004 and 122 passing tests were observed in an isolated development review; local Windows acceptance remains pending |
+| Next action | AGRI-05 animal health and veterinary management; retain outstanding feed extensions |
 | Server host | Existing self-hosted Windows computer; initial small pilot |
 | NEXUS and Jarvis | Planned integration; NEXUS integration document publication previously blocked by divergent repository history; no live integration proven |
 | Budget | Target UGX 0 incremental software expenditure; hardware and paid services deferred until affordable and explicitly approved |
 
-Source: the owner's successful PowerShell acceptance and publication reports in this conversation. The latest GitHub commit includes the roadmap and AGRI-03 acceptance documentation. Do not substitute generated code for actual evidence.
+Source: owner execution reports, AGRI-04 completion record and verified AGRI-04E2-R2 publication. Acceptance is development-level, not production deployment.
 
 ### Completed engineering checkpoints
 
@@ -38,7 +78,13 @@ Source: the owner's successful PowerShell acceptance and publication reports in 
 - [x] AGRI-03C: V003 offspring lifecycle, 86 cumulative tests.
 - [x] AGRI-03D: lifecycle API and descriptive analytics, 106 cumulative tests.
 - [x] AGRI-03E: integrated acceptance and publication, commit a513a04c52b1eae77ca9eadd5b23e70df1f6b57f.
-- [ ] AGRI-04A: feed inventory and FIFO costing, V004; 122-test target. Script supplied, execution not yet confirmed.
+- [x] AGRI-04A: feed inventory and FIFO costing.
+- [x] AGRI-04B1/B2: feed production and inventory corrections; 144 cumulative tests.
+- [x] AGRI-04C-R2: secure feed API; 159 cumulative tests.
+- [x] AGRI-04D1: feed analytics engine; 179 cumulative tests.
+- [x] AGRI-04D2-R2: secure analytics API; 199 cumulative tests.
+- [x] AGRI-04E1: integrated acceptance; 211 cumulative tests.
+- [x] AGRI-04E2-R2: publication verified, commit 3daea28c4c86a69bc29420d55fcdf444c37c63d5.
 
 ## 2. Farm discovery and privacy
 
@@ -61,7 +107,7 @@ Support mixed livestock farms, zero grazing, feed management, fodder cultivation
 | Layer | Plan |
 |---|---|
 | Farm mobile | Standalone Kotlin + Jetpack Compose Android application, direct signed APK, Room/SQLite primary operational store, local domain rules and durable event outbox; APK updates and data migration tested |
-| Core | Python/FastAPI, existing local SQLite V003 progressing via versioned migrations; planned PostgreSQL server store for synchronized records and business services; transition only after migration acceptance |
+| Core | Python/FastAPI, existing local SQLite V006 progressing via versioned migrations; planned PostgreSQL server store for synchronized records and business services; transition only after migration acceptance |
 | Synchronization | Durable outbox, stable record IDs, idempotent operations, conflict handling, audit, recovery and offline testing; no data loss on reconnect |
 | Web / business | React + TypeScript responsive farm management, private account dashboard and separate public storefront |
 | Access | Farm-scoped roles; explicit enrollment, bounded offline unlock, encrypted transport, Android Keystore-backed key protection, audit and least privilege; NEXUS Identity planned separately |
@@ -79,19 +125,29 @@ Status key: [x] verified backend milestone / [ ] pending. Submilestones are plan
 
 ### Architecture decision
 
-- [ ] AGRI-ARCH-02: adopt [ADR-002](ADR-002-LOCAL-FIRST-INTELLIGENCE.md); verify documentation and publish after approval. No implementation milestone is advanced by this decision.
+- [x] AGRI-ARCH-02: ADR-002 documentation published in commit 7a581e9; runtime implementation remains pending.
 
 ### Phase A — Farm operational core
 
 - [x] AGRI-01: repository foundation and architecture.
 - [x] AGRI-02: livestock registry, event history and farm-scoped backend.
 - [x] AGRI-03: reproduction, offspring growth, weight, weaning, transfers and descriptive analytics backend.
-- [ ] AGRI-04A: feed item/supplier registry, purchases and opening/harvest stock, FIFO allocations, low-stock detection, V004 migration (122 tests target).
-- [ ] AGRI-04B: recipe/ingredient mixing, batch yield and input/output cost conservation; spoilage, wastage and controlled stock corrections.
-- [ ] AGRI-04C: authenticated feed API, validation, permissions and real HTTP tests.
-- [ ] AGRI-04D: date-range expenditures, animal-group costs, per-animal measures, consumption/growth correlation without causality claims, supplier price comparison.
-- [ ] AGRI-04E: regression acceptance, documentation and approved publication.
+- [x] AGRI-04A: feed item/supplier registry, purchases, opening/harvest stock, FIFO and low-stock detection.
+- [x] AGRI-04B: recipe mixing, production yields, cost conservation, waste and controlled inventory corrections.
+- [x] AGRI-04C: authenticated feed API, validation, permissions and HTTP acceptance.
+- [x] AGRI-04D: accepted expenditure, inventory, consumption and stock forecasting analytics.
+- [ ] AGRI-04 extension: animal-group and per-animal feed costing, consumption/growth correlation without causality claims, supplier price comparison.
+- [ ] AGRI-04/07 extension: farmer-facing kilogram and bag conversions and explicit spoilage workflows where not already covered by waste recording.
+- [x] AGRI-04E: 211-test regression acceptance, documentation and verified publication.
 - [ ] AGRI-05: veterinary visits, vaccination/deworming reminders supplied by professionals, symptoms, treatment records, medication/expiry inventory, isolation, mortality causes, health alerts and costs.
+  - AGRI-05A: roadmap discovery completed.
+  - AGRI-05B: documentation alignment; acceptance pending.
+  - AGRI-05C: animal health domain and versioned database.
+  - AGRI-05D: medication inventory and treatment records.
+  - AGRI-05E: preventive care and professional-supplied reminders.
+  - AGRI-05F: secure veterinary HTTP API.
+  - AGRI-05G: descriptive health and expenditure analytics.
+  - AGRI-05H: integrated acceptance and approved publication.
 - [ ] AGRI-06: cash receipts, expenses, sales, invoices, balances, supplier payments, debts, assets/liabilities, operating surplus, profitability by species/group, net worth and capital tracking; scenario forecasting with assumptions and no guarantees.
 
 **Phase A exit:** correct inventory and money reconciliation, no double-counting, migration preservation, role isolation, audit, representative synthetic user journeys and approved source publication.

@@ -90,7 +90,7 @@ class RecipeTests(unittest.TestCase):
                 m.issue(f,a,"2026-01-02",30)
             with closing(open_database(path)) as db:
                 m=RecipeRegistry(db)
-                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],6)
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],10)
                 self.assertEqual(m.stock(f,a)["value_ugx"],70)
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM feed_allocations").fetchone()[0],1)
                 self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(),[])
